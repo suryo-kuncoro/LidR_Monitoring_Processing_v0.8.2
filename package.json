@@ -1,0 +1,97 @@
+{
+  "name": "lidr-monitoring-processing",
+  "version": "0.8.2",
+  "description": "Global point-cloud processing, optional master registration and rolling two-period monitoring.",
+  "main": "src/main.js",
+  "author": {
+    "name": "Fawaid Corp."
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "verify": "node scripts/verify_project.js",
+    "dist": "electron-builder --win --x64 --publish never",
+    "dist:portable": "electron-builder --win portable --x64 --publish never",
+    "dist:installer": "electron-builder --win nsis --x64 --publish never",
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "electron": "43.0.0",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "com.fawaidcorp.lidrmonitoring",
+    "productName": "LidR Monitoring & Processing",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "r/**/*",
+      "package.json",
+      "docs/QUICK_START.md"
+    ],
+    "extraResources": [
+      {
+        "from": "r",
+        "to": "r",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "docs/reference_tutorial.html",
+        "to": "docs/reference_tutorial.html"
+      },
+      {
+        "from": "vendor/R",
+        "to": "vendor/R",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "LidR-Monitoring-Processing-Portable-${version}.exe",
+      "requestExecutionLevel": "user"
+    },
+    "nsis": {
+      "artifactName": "LidR-Monitoring-Processing-Setup-${version}.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LidR Monitoring & Processing"
+    },
+    "asarUnpack": [
+      "r/**/*"
+    ],
+    "copyright": "Fawaid Corp.",
+    "extraMetadata": {
+      "author": {
+        "name": "Fawaid Corp."
+      }
+    }
+  }
+}

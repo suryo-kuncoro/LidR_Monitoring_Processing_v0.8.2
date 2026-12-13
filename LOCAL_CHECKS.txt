@@ -1,0 +1,127 @@
+Local verification — v0.8.2
+Scope: JS syntax, source assertions, 7 LAS header/RAM unit tests, HTML ID mapping, ZIP integrity (checked after archive creation).
+JS syntax OK: src/main.js
+JS syntax OK: src/preload.js
+JS syntax OK: src/las-preflight.js
+JS syntax OK: src/renderer/app.js
+JS syntax OK: scripts/verify_packaged_resources.js
+JS syntax OK: scripts/verify_project.js
+JS syntax OK: tests/las-preflight.test.js
+
+> lidr-monitoring-processing@0.8.2 verify
+> node scripts/verify_project.js
+
+OK: package.json
+OK: src/main.js
+OK: src/preload.js
+OK: src/renderer/index.html
+OK: src/renderer/styles.css
+OK: src/renderer/app.js
+OK: src/las-preflight.js
+OK: r/safety_helpers.R
+OK: r/registration_pipeline.R
+OK: r/period_pipeline.R
+OK: r/compare_pipeline.R
+OK: r/check_environment.R
+OK: r/install_packages.R
+OK: assets/icon.ico
+OK: .github/workflows/build-windows.yml
+OK: docs/reference_tutorial.html
+OK: docs/QUICK_START.md
+OK: docs/TEST_PLAN.md
+OK: tests/regression.R
+OK: tests/las-preflight.test.js
+ASSERT OK: package.json -> 0.8.2
+ASSERT OK: package.json -> Fawaid Corp.
+ASSERT OK: package.json -> LidR Monitoring & Processing
+ASSERT OK: package.json -> --publish never
+ASSERT OK: src/renderer/index.html -> Registration QC / Master Alignment
+ASSERT OK: src/renderer/index.html -> Process One Period
+ASSERT OK: src/renderer/index.html -> Compare 2 Period Packages
+ASSERT OK: src/renderer/index.html -> LIVE PROCESS LOG
+ASSERT OK: src/preload.js -> validateRegistration
+ASSERT OK: src/main.js -> return 'registration_pipeline.R'
+ASSERT OK: src/main.js -> type:'heartbeat'
+ASSERT OK: r/registration_pipeline.R -> TRANSLATION_3D
+ASSERT OK: r/registration_pipeline.R -> RIGID_3D
+ASSERT OK: r/registration_pipeline.R -> SIMILARITY_3D
+ASSERT OK: r/registration_pipeline.R -> Leave-one-out
+ASSERT OK: r/registration_pipeline.R -> registered_
+ASSERT OK: r/registration_pipeline.R -> registration_manifest.json
+ASSERT OK: r/period_pipeline.R -> period_manifest.json
+ASSERT OK: r/period_pipeline.R -> Classification!=18L
+ASSERT OK: r/period_pipeline.R -> terrain_holdout_qc
+ASSERT OK: r/period_pipeline.R -> presence_support
+ASSERT OK: r/compare_pipeline.R -> T_TECH
+ASSERT OK: r/compare_pipeline.R -> NEGATIVE_HEIGHT_OUTLIER
+ASSERT OK: r/compare_pipeline.R -> 'NO_RECHECK'
+ASSERT OK: r/compare_pipeline.R -> 'RECHECK'
+ASSERT OK: r/compare_pipeline.R -> recheck_zone_
+ASSERT OK: r/compare_pipeline.R -> read_metrics_csv
+ASSERT OK: r/compare_pipeline.R -> normalize_tree_id
+ASSERT OK: r/compare_pipeline.R -> colClasses=cc
+ASSERT OK: docs/reference_tutorial.html -> Rolling 2-Period
+ASSERT OK: docs/QUICK_START.md -> Master Alignment
+ASSERT OK: src/las-preflight.js -> readBigUInt64LE
+ASSERT OK: r/period_pipeline.R -> normalized.rds
+ASSERT OK: r/compare_pipeline.R -> check_geometry
+
+> lidr-monitoring-processing@0.8.2 test
+> node --test tests/*.test.js
+
+TAP version 13
+# Subtest: legacy unsigned count
+ok 1 - legacy unsigned count
+  ---
+  duration_ms: 3.355711
+  type: 'test'
+  ...
+# Subtest: uint64 header above 32-bit signed range rejected before load
+ok 2 - uint64 header above 32-bit signed range rejected before load
+  ---
+  duration_ms: 1.623652
+  type: 'test'
+  ...
+# Subtest: uint64 above uint32 range is read exactly
+ok 3 - uint64 above uint32 range is read exactly
+  ---
+  duration_ms: 2.022447
+  type: 'test'
+  ...
+# Subtest: boundary count accepted only with sufficient estimated RAM
+ok 4 - boundary count accepted only with sufficient estimated RAM
+  ---
+  duration_ms: 1.837893
+  type: 'test'
+  ...
+# Subtest: small input memory guard and optional visual raster
+ok 5 - small input memory guard and optional visual raster
+  ---
+  duration_ms: 1.719951
+  type: 'test'
+  ...
+# Subtest: empty header rejected
+ok 6 - empty header rejected
+  ---
+  duration_ms: 0.865511
+  type: 'test'
+  ...
+# Subtest: truncated header rejected
+ok 7 - truncated header rejected
+  ---
+  duration_ms: 0.943608
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 89.292635
+HTML element IDs and renderer static references verified by Python/BeautifulSoup.
+R lexical delimiter check passed; not equivalent to R parsing or execution.
+Rscript unavailable; R tests included in CI, not executed locally.
+No Windows EXE built locally.

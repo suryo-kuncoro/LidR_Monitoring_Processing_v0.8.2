@@ -1,0 +1,72 @@
+{
+  "registration": {
+    "inputs": {
+      "target_point_cloud": "C:/Project/LiDR_Monitoring/data/P5.laz",
+      "master_point_cloud": "C:/Project/LiDR_Monitoring/master/P3_fullPPK.laz",
+      "target_controls": "C:/Project/LiDR_Monitoring/control/P5_controls.csv",
+      "master_controls": "C:/Project/LiDR_Monitoring/control/P3_controls.csv",
+      "output_root": "C:/Project/LiDR_Monitoring/registration"
+    },
+    "parameters": {
+      "target_period_code": "P5",
+      "master_period_code": "P3",
+      "transform_model": "TRANSLATION_3D",
+      "control_id_field": "CONTROL_ID",
+      "control_x_field": "X",
+      "control_y_field": "Y",
+      "control_z_field": "Z",
+      "max_rmse_gate_m": 0,
+      "las_chunk_size": 1000000
+    }
+  },
+  "period": {
+    "inputs": {
+      "point_cloud": "C:/Project/LiDR_Monitoring/registration/registered_P5_to_P3.laz",
+      "tree_points": "C:/Project/LiDR_Monitoring/data/tree_points.shp",
+      "external_dtm": "",
+      "output_root": "C:/Project/LiDR_Monitoring/period_packages"
+    },
+    "parameters": {
+      "period_code": "P5",
+      "tree_id_field": "TREE_ID",
+      "peer_field": "",
+      "positioning_quality": "REGISTERED_TO_MASTER",
+      "master_period_code": "P3",
+      "xy_alignment_confirmed": true,
+      "terrain_mode": "CSF_TIN",
+      "buffer_radius_m": 2.0,
+      "min_veg_h_m": 0.3,
+      "remove_duplicates": true,
+      "run_noise_filter": true,
+      "sor_k": 10,
+      "sor_m": 3,
+      "fallback_epsg": 0,
+      "threads": 4,
+      "csf_cloth_resolution": 0.5,
+      "csf_class_threshold": 0.3,
+      "csf_rigidness": 2,
+      "dtm_resolution_m": 0.5,
+      "holdout_train_frac": 0.8,
+      "holdout_seed": 42,
+      "holdout_min_ground": 100,
+      "holdout_max_ground": 200000,
+      "min_normalized_z_m": -0.1,
+      "metrics_chunk_size": 250,
+      "create_nchm": true,
+      "create_qc_plots": true,
+      "save_normalized_laz": true,
+      "save_checkpoint": false,
+      "chm_resolution_m": 0.1
+    }
+  },
+  "compare": {
+    "inputs": {
+      "prev_package": "C:/Project/LiDR_Monitoring/period_packages/period_P4_...",
+      "curr_package": "C:/Project/LiDR_Monitoring/period_packages/period_P5_...",
+      "output_root": "C:/Project/LiDR_Monitoring/comparisons"
+    },
+    "parameters": {
+      "xy_tolerance_m": 0.05
+    }
+  }
+}

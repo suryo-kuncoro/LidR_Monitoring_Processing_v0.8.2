@@ -1,0 +1,3 @@
+# Build status
+
+Source update based on the supplied v0.8.1 archive. Local Node and archive verification results are included in `LOCAL_CHECKS.txt` at project root. R runtime and Windows Electron executable were unavailable in the authoring environment. GitHub Actions includes R parser and regression checks and packaging verification; those CI checks have not been executed here. No production accuracy, Windows build success, full scientific end-to-end execution or Authenticode signature is claimed. Dependency packages are installed at build time; actual installed versions are recorded in period manifests. Validate runtime and representative data before operational use.

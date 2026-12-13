@@ -1,0 +1,9 @@
+const {test}=require('node:test'); const assert=require('node:assert/strict'); const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const {readLasHeader,assess}=require('../src/las-preflight');
+function fixture(t,count,minor=4){const folder=fs.mkdtempSync(path.join(os.tmpdir(),'lidr-header-'));t.after(()=>fs.rmSync(folder,{recursive:true,force:true}));const f=path.join(folder,'test.las');const h=Buffer.alloc(minor===4?375:227);h.write('LASF');h[24]=1;h[25]=minor;h.writeUInt16LE(h.length,94);h.writeUInt32LE(h.length,96);h.writeUInt16LE(30,105);if(minor===4)h.writeBigUInt64LE(BigInt(count),247);else h.writeUInt32LE(Number(count),107);h.writeDoubleLE(100,179);h.writeDoubleLE(0,187);h.writeDoubleLE(100,195);h.writeDoubleLE(0,203);fs.writeFileSync(f,h);return f;}
+test('legacy unsigned count',t=>{const f=fixture(t,10000000,2);assert.equal(readLasHeader(f).points,10000000n);});
+test('uint64 header above 32-bit signed range rejected before load',t=>{const f=fixture(t,2147483648n);assert.equal(readLasHeader(f).points,2147483648n);assert.throws(()=>assess(f,{},1e15),/signed|global engine/i);});
+test('uint64 above uint32 range is read exactly',t=>{const f=fixture(t,9007199254740993n);assert.equal(readLasHeader(f).points,9007199254740993n);});
+test('boundary count accepted only with sufficient estimated RAM',t=>{const f=fixture(t,2147483647n);assert.equal(assess(f,{create_nchm:false},1e15).points,2147483647);assert.throws(()=>assess(f,{},8*1024**3),/RAM preflight/);});
+test('small input memory guard and optional visual raster',t=>{const f=fixture(t,1000);assert.ok(assess(f,{create_nchm:false},8*1024**3).estimated_bytes>0);assert.throws(()=>assess(f,{},100),/RAM preflight/);});
+test('empty header rejected',t=>{assert.throws(()=>readLasHeader(fixture(t,0)),/point count/);});
+test('truncated header rejected',t=>{const f=fixture(t,100);fs.truncateSync(f,100);assert.throws(()=>readLasHeader(f),/header/);});
