@@ -1,5 +1,5 @@
 # English Quick Start
-LidR Monitoring & Processing v0.8.2 · Fawaid Corp.
+LidR Monitoring & Processing v0.8.3 · Fawaid Corp.
 
 ## 1. Before processing
 - Use Windows x64 and a 64-bit R runtime. Select **Check R**; install missing packages or use the self-contained build.
@@ -12,7 +12,7 @@ Skip if the new period and tree coordinates already share an adequate reference 
 ## 3. Process One Period
 Select period code (1–3 alphanumeric characters), LAS/LAZ, tree points, TREE_ID field, output folder, positioning metadata and optional peer field. Confirm XY only after spatial QC. Select global CSF→TIN or external metric DTM. CSF classification also supplies ground samples for external terrain QC. Typical baseline defaults: cloth 0.5 m, class threshold 0.3 m, rigidness 2; DTM 0.5 m; hold-out train fraction 0.8, seed 42, minimum ground 100, maximum sample 200,000; optional SOR k=10, m=3; radius 2 m; minimum vegetation 0.30 m, minimum normalized Z -0.10 m. These are starting parameters from the earlier methodology, not universal agronomic thresholds. Use validated consistent values.
 
-Validate Period checks the point count, resource estimate and inputs. Process Period runs full global duplicate/noise QC, CSF, TIN/external DTM, terrain QC, normalization and full-point P95/diagnostic metrics. nCHM is optional visual QC only. Disable nCHM or reduce its resolution if memory is limited; this does not change P95. The RAM estimate uses 70% of available memory as a conservative budget; it can reject data well below the 32-bit limit. Never assume that being below the count limit is sufficient.
+Validate Period checks inputs; Process Period checks the LAS header and logs an informational resource estimate before starting. Process Period runs full global duplicate/noise QC, CSF, TIN/external DTM, terrain QC, normalization and full-point P95/diagnostic metrics. nCHM is optional visual QC only. Disable nCHM or reduce its resolution if memory is limited; this does not change P95. The RAM estimate is informational only and never rejects a valid input based on estimated memory. Global processing can still fail if actual memory or another library limit is exhausted. Never assume that being below the count limit is sufficient.
 
 ## 4. Recovery (optional)
 Enable **Save lossless normalized checkpoint and completed TREE_ID batches** before starting the period. This writes `checkpoint/identity.rds`, `normalized.rds`, and per-batch RDS files. It uses extra storage and hashes the original inputs. If a failure occurs after the checkpoint is committed, select **Resume Interrupted Period** and choose the original run folder (not a completed package). The same app version, R/package versions, input file content and parameters are required. Missing or changed files or corrupt checkpoints stop recovery; start a new run instead. Recovery does not cover failure before normalization and does not resume registration or comparison. Keep the run folder intact. Delete checkpoint files only after validating completed outputs and when no recovery is needed. Checkpoint contents are local trusted files, not interchangeable packages.

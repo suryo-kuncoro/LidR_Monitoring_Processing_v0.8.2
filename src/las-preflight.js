@@ -30,7 +30,7 @@ function assess(file, params={}, freeBytes=os.freemem(), task='period') {
   }
   const estimated=n*Math.max(256,h.recordLength*8)+grids*32+512*1024**2;
   const budget=freeBytes*0.70;
-  if (!Number.isFinite(estimated) || estimated>budget) throw new Error(`Conservative RAM preflight: estimated ${(estimated/1024**3).toFixed(2)} GiB; budget ${(budget/1024**3).toFixed(2)} GiB (70% of available RAM). Close other programs, disable optional nCHM, use a coarser visual raster or a smaller dataset. This is a heuristic, not an exact memory requirement.`);
+  // Resource estimates are informational only. Never reject a valid header on estimated RAM.
   return {points:n, estimated_bytes:estimated, available_bytes:freeBytes, budget_bytes:budget};
 }
 module.exports={readLasHeader,assess,MAX_POINTS};

@@ -21,7 +21,7 @@ mk_pkg<-function(code,old=FALSE,shift=0){
 }
 a<-mk_pkg('P1',TRUE);b<-mk_pkg('P2');c<-mk_pkg('P3',shift=.2)
 run_compare<-function(curr,expected){
-  dest<-tempfile('compare-',tmpdir=root);dir.create(dest);cfg<-list(task='compare',app=list(version='0.8.2',run_dir=dest),inputs=list(prev_package=a,curr_package=curr,output_root=root),parameters=list(xy_tolerance_m=.05));f<-file.path(dest,'run_config.json');write_json(cfg,f,auto_unbox=TRUE)
+  dest<-tempfile('compare-',tmpdir=root);dir.create(dest);cfg<-list(task='compare',app=list(version='0.8.3',run_dir=dest),inputs=list(prev_package=a,curr_package=curr,output_root=root),parameters=list(xy_tolerance_m=.05));f<-file.path(dest,'run_config.json');write_json(cfg,f,auto_unbox=TRUE)
   exe<-file.path(R.home('bin'),if(.Platform$OS.type=='windows')'Rscript.exe'else'Rscript');log<-suppressWarnings(system2(exe,shQuote(c('r/compare_pipeline.R','run',f)),stdout=TRUE,stderr=TRUE));status<-attr(log,'status');if(is.null(status))status<-0L
   if(status!=expected){cat(paste(log,collapse='\n'));stop('Unexpected compare exit status: ',status)}
   if(expected==0L){d<-read.csv(file.path(dest,'comparison_P1_P2.csv'),stringsAsFactors=FALSE);stopifnot(nrow(d)==5,d$recommendation[5]=='RECHECK',all(d$recommendation[1:4]=='NO_RECHECK'));stopifnot(file.exists(file.path(dest,'qc','tree_xy_qc.csv')))}

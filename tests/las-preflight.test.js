@@ -3,7 +3,9 @@ function fixture(t,count,minor=4){const folder=fs.mkdtempSync(path.join(os.tmpdi
 test('legacy unsigned count',t=>{const f=fixture(t,10000000,2);assert.equal(readLasHeader(f).points,10000000n);});
 test('uint64 header above 32-bit signed range rejected before load',t=>{const f=fixture(t,2147483648n);assert.equal(readLasHeader(f).points,2147483648n);assert.throws(()=>assess(f,{},1e15),/signed|global engine/i);});
 test('uint64 above uint32 range is read exactly',t=>{const f=fixture(t,9007199254740993n);assert.equal(readLasHeader(f).points,9007199254740993n);});
-test('boundary count accepted only with sufficient estimated RAM',t=>{const f=fixture(t,2147483647n);assert.equal(assess(f,{create_nchm:false},1e15).points,2147483647);assert.throws(()=>assess(f,{},8*1024**3),/RAM preflight/);});
-test('small input memory guard and optional visual raster',t=>{const f=fixture(t,1000);assert.ok(assess(f,{create_nchm:false},8*1024**3).estimated_bytes>0);assert.throws(()=>assess(f,{},100),/RAM preflight/);});
+test('boundary count passes header check regardless of RAM estimate',t=>{const f=fixture(t,2147483647n);assert.equal(assess(f,{create_nchm:false},1e15).points,2147483647);const mem=assess(f,{},8*1024**3);assert.equal(mem.points,2147483647);assert.ok(mem.estimated_bytes>mem.budget_bytes);});
+test('memory estimate is informational for both period and registration',t=>{const f=fixture(t,1000);const a=assess(f,{create_nchm:false},100);const b=assess(f,{},100);const c=assess(f,{},100,'registration');assert.ok(a.estimated_bytes>a.budget_bytes);assert.ok(b.estimated_bytes>a.estimated_bytes);assert.equal(c.points,1000);assert.ok(c.estimated_bytes>c.budget_bytes);});
 test('empty header rejected',t=>{assert.throws(()=>readLasHeader(fixture(t,0)),/point count/);});
 test('truncated header rejected',t=>{const f=fixture(t,100);fs.truncateSync(f,100);assert.throws(()=>readLasHeader(f),/header/);});
+
+test('non-finite RAM estimate does not reject a valid header',t=>{const f=fixture(t,1000);assert.equal(assess(f,{dtm_resolution_m:1e-300},100).points,1000);});

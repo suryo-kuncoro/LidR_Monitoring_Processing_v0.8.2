@@ -1,0 +1,2 @@
+# Update v0.8.2 to v0.8.3
+Extract over the repository root, keeping relative paths, including .github. No deletions required. Commit all changed files, then use Actions > Build Windows EXE > Run workflow with bundle_r=true. Do not rerun the old job. Completed compatible packages remain reusable; old interrupted checkpoints require v0.8.2. RAM estimates no longer block; actual memory exhaustion may still fail.

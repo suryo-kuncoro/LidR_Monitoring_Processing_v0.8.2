@@ -348,7 +348,7 @@ async function startTask(payload, task) {
   const rscriptPath = getRscriptPath(payload?.rscriptPath); if (!rscriptPath) return { ok:false, errors:['Rscript.exe not found.'] };
   writeSettings({ ...readSettings(), rscriptPath, [`last${task[0].toUpperCase()+task.slice(1)}Config`]:config });
   const run = createTaskRunConfig(config, task);
-  if(task!=='compare'){const mem=assess(task==='period'?config.inputs.point_cloud:config.inputs.target_point_cloud,config.parameters,os.freemem(),task);emitToRenderer({type:'log',level:'info',message:`Preflight: ${mem.points.toLocaleString('en-US')} points; estimated ${(mem.estimated_bytes/1024**3).toFixed(2)} GiB; available ${(mem.available_bytes/1024**3).toFixed(2)} GiB.`});}
+  if(task!=='compare'){const mem=assess(task==='period'?config.inputs.point_cloud:config.inputs.target_point_cloud,config.parameters,os.freemem(),task);emitToRenderer({type:'log',level:'info',message:`Preflight: ${mem.points.toLocaleString('en-US')} points; estimated ${(mem.estimated_bytes/1024**3).toFixed(2)} GiB; available ${(mem.available_bytes/1024**3).toFixed(2)} GiB (informational only; RAM estimate does not block processing).`});}
   emitToRenderer({ type:'run-created', task, runDir:run.runDir, configPath:run.configPath });
   runRProcess({ rscriptPath, scriptName:scriptForTask(task), args:['run', run.configPath], modeName:task })
     .catch((error) => emitToRenderer({ type:'fatal', task, message:error.message, runDir:run.runDir }));

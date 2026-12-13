@@ -13,7 +13,7 @@ for (const item of required) {
   else console.log(`OK: ${item}`);
 }
 const assertions = [
-  ['package.json','0.8.2'],['package.json','Fawaid Corp.'],['package.json','LidR Monitoring & Processing'],['package.json','--publish never'],
+  ['package.json','0.8.3'],['package.json','Fawaid Corp.'],['package.json','LidR Monitoring & Processing'],['package.json','--publish never'],
   ['src/renderer/index.html','Registration QC / Master Alignment'],['src/renderer/index.html','Process One Period'],['src/renderer/index.html','Compare 2 Period Packages'],['src/renderer/index.html','LIVE PROCESS LOG'],
   ['src/preload.js','validateRegistration'],['src/main.js',"return 'registration_pipeline.R'"],['src/main.js',"type:'heartbeat'"],
   ['r/registration_pipeline.R','TRANSLATION_3D'],['r/registration_pipeline.R','RIGID_3D'],['r/registration_pipeline.R','SIMILARITY_3D'],['r/registration_pipeline.R','Leave-one-out'],['r/registration_pipeline.R','registered_'],['r/registration_pipeline.R','registration_manifest.json'],

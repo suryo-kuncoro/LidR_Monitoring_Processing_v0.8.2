@@ -1,6 +1,6 @@
 {
   "name": "lidr-monitoring-processing",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Global point-cloud processing, optional master registration and rolling two-period monitoring.",
   "main": "src/main.js",
   "author": {

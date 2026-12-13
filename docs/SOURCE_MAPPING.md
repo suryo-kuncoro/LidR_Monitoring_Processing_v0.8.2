@@ -9,4 +9,4 @@
 | Recovery and live logs | src/main.js, r/safety_helpers.R, r/period_pipeline.R | checkpoint files, run state and console log |
 | Windows build | package.json, .github/workflows/build-windows.yml | portable and installer |
 
-English User Guide replaces the earlier Indonesian in-app tutorial; it preserves the v0.8.1 method and describes v0.8.2 safeguards. Earlier raw tutorial files are not copied into the rebranded application.
+English User Guide replaces the earlier Indonesian in-app tutorial; it preserves the v0.8.1 method and describes the inherited safeguards and v0.8.3 non-blocking RAM estimate. Earlier raw tutorial files are not copied into the rebranded application.
