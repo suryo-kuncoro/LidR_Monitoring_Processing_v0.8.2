@@ -30,7 +30,7 @@ set_stage <- function(stage,label,progress,detail=NULL) { current_stage <<- stag
 progress_event <- function(stage,label,progress,detail=NULL) emit('progress',stage=stage,label=label,progress=as.numeric(progress),detail=detail)
 stop_run <- function(...) stop(paste0(...),call.=FALSE)
 file_ok <- function(x) is.character(x)&&length(x)&&nzchar(x[1])&&file.exists(x[1])
-safe_write_sf <- function(x,path) { suppressWarnings(st_write(x,path,delete_layer=TRUE,quiet=TRUE)) }
+safe_write_sf <- function(x,path) write_verified_shp(x,path,write_log)
 low_fence <- function(x) { x <- x[is.finite(x)]; if(length(x)<4L) return(0); max(0,as.numeric(quantile(x,.25,names=FALSE))-1.5*IQR(x)) }
 top_mean <- function(z,prop) { z <- sort(z[is.finite(z)],decreasing=TRUE); if(!length(z)) return(NA_real_); mean(z[seq_len(max(1L,ceiling(length(z)*prop)))],na.rm=TRUE) }
 metrics_one_z <- function(z,min_veg_h) {
@@ -77,7 +77,46 @@ validate_config <- function(deep=FALSE) {
   invisible(TRUE)
 }
 
+
+export_runtime_identity <- function() list(r=R.version.string,packages=as.list(vapply(c('lidR','sf','terra','dplyr','RCSF'),function(x)as.character(utils::packageVersion(x)),character(1))))
+finish_period_export <- function(state) {
+  if(!is.list(state)||!identical(state$config,cfg)||!identical(state$runtime,export_runtime_identity()))stop_run('Export checkpoint configuration or runtime changed; cannot resume.')
+  if(file.exists(file.path(run_dir,'period_manifest.json')))stop_run('Period manifest already exists; refusing to overwrite completed package.')
+  list2env(state,envir=environment())
+  set_stage('export','Write metrics CSV and verified shapefile',90)
+  metrics_csv<-file.path(run_dir,paste0('metrics_',PERIOD,'.csv'));write.csv(metrics,metrics_csv,row.names=FALSE,fileEncoding='UTF-8');write_log('INFO',paste('Metrics CSV saved:',metrics_csv,'| rows:',nrow(metrics)))
+  shp_attr<-metrics%>%transmute(tree_id=tree_id,peer_grp=substr(peer_group,1,40),n_all=n_all,n_veg=n_veg,veg_ratio=veg_ratio,p95=p95,p99=p99,t10=top10,t20=top20,t30=top30,data_ok=data_ok,can_sup=canopy_support); metrics_sf<-trees%>%select(tree_id)%>%left_join(shp_attr,by='tree_id'); metrics_shp<-file.path(shp_dir,paste0('metrics_',PERIOD,'.shp'));safe_write_sf(metrics_sf,metrics_shp)
+  set_stage('export','Save period package',92); support_csv<-file.path(qc_dir,paste0('presence_cuts_',PERIOD,'.csv'));write.csv(data.frame(n_all_cut=prs$cuts$n_all,n_veg_cut=prs$cuts$n_veg,veg_ratio_cut=prs$cuts$ratio),support_csv,row.names=FALSE)
+  qc_plot_files<-character(0)
+  if(as_bool(p$create_qc_plots,TRUE)){
+    try({
+      x<-metrics$p95[is.finite(metrics$p95)]
+      if(length(x)>1L){f<-file.path(qc_dir,paste0('hist_p95_',PERIOD,'.png'));png(f,1600,1000,res=150);hist(x,breaks='FD',main=paste('P95 distribution',PERIOD),xlab='P95 normalized height (m)');dev.off();qc_plot_files<-c(qc_plot_files,f)}
+    },silent=TRUE)
+    try({
+      x<-metrics$n_all[is.finite(metrics$n_all)]
+      if(length(x)>1L){f<-file.path(qc_dir,paste0('hist_point_support_',PERIOD,'.png'));png(f,1600,1000,res=150);hist(x,breaks='FD',main=paste('Point Support',PERIOD),xlab='n_all points per buffer');dev.off();qc_plot_files<-c(qc_plot_files,f)}
+    },silent=TRUE)
+  }
+  summary<-list(task='period',processing_engine=engine,publisher='Fawaid Corp.',app_version=as.character(cfg$app$version%||%'0.8.4'),run_dir=run_dir,period_code=PERIOD,tree_count=nrow(trees),input_points=input_n,density_m2=avg_density,ground_count=n_ground,ground_pct=pct_ground,terrain_mode=tm,terrain_nmad_m=as_num(tq$nmad),terrain_rmse_m=as_num(tq$rmse),terrain_p95_abs_m=as_num(tq$p95_abs),terrain_bias_m=as_num(tq$median),terrain_rmse_raw_m=as_num(tq$rmse_raw),terrain_coverage=as_num(tq$coverage),terrain_seam_pass=if(is.null(tq$seam_pass))NULL else tq$seam_pass,terrain_n_valid=as_num(tq$n_valid),p95_median=if(any(is.finite(metrics$p95)))median(metrics$p95,na.rm=TRUE)else NA_real_,data_ok_count=sum(metrics$data_ok%in%TRUE),canopy_support_count=sum(metrics$canopy_support%in%TRUE),buffer_radius_m=buffer_m,min_veg_h_m=min_veg,positioning_quality=pos,master_period_code=if(nzchar(master))master else NA_character_)
+  preview<-head(metrics,25); summary$preview<-preview
+  summary_path<-file.path(run_dir,'period_summary.json'); jsonlite::write_json(summary,summary_path,pretty=TRUE,auto_unbox=TRUE,na='null')
+  # Explicit relative paths keep the package portable.
+  manifest<-list(schema_version='1.0',package_type='LIDR_MONITORING_PERIOD',publisher='Fawaid Corp.',app_version=summary$app_version,period_code=PERIOD,created_at=format(Sys.time(),'%Y-%m-%dT%H:%M:%S'),positioning_quality=pos,master_period_code=if(nzchar(master))master else NULL,xy_alignment_confirmed=TRUE,terrain_mode=tm,tree_id_field=idf,peer_field=if(nzchar(peer_field))peer_field else NULL,methodology=list(estimator='P95',buffer_radius_m=buffer_m,min_veg_h_m=min_veg,normalized_height=TRUE,engine=engine,large_settings=if(engine=='LARGE')list(tile_m=lp$tile,halo_m=lp$halo,seam_tolerance_m=lp$seam,algorithm_revision='disk-v1-exact-z',remove_duplicates=as_bool(p$remove_duplicates,TRUE),run_noise_filter=as_bool(p$run_noise_filter,TRUE),sor_k=as_int(p$sor_k,10L),sor_m=as_num(p$sor_m,3),csf_cloth=as_num(p$csf_cloth_resolution,.5),csf_threshold=as_num(p$csf_class_threshold,.3),csf_rigidness=as_int(p$csf_rigidness,2L),dtm_resolution_m=dtm_res,min_normalized_z_m=as_num(p$min_normalized_z_m,-.1),train_frac=train_frac,seed=seed,min_ground=min_ground,max_ground=max_ground,threads=as_int(p$threads,4L))else NULL,settings=p[c('terrain_mode','remove_duplicates','run_noise_filter','sor_k','sor_m','csf_cloth_resolution','csf_class_threshold','csf_rigidness','dtm_resolution_m','min_normalized_z_m','holdout_train_frac','holdout_seed','holdout_min_ground','holdout_max_ground')]),runtime=list(r=R.version.string,packages=as.list(vapply(c('lidR','sf','terra','dplyr','RCSF'),function(x)as.character(utils::packageVersion(x)),character(1)))),terrain_qc=list(nmad_m=summary$terrain_nmad_m,rmse_m=summary$terrain_rmse_m,p95_abs_m=summary$terrain_p95_abs_m,bias_m=as_num(tq$median),rmse_raw_m=as_num(tq$rmse_raw),coverage=as_num(tq$coverage),n_valid=as_num(tq$n_valid),seam_pass=if(is.null(tq$seam_pass))NULL else tq$seam_pass),support_cuts=list(n_all=prs$cuts$n_all,n_veg=prs$cuts$n_veg,veg_ratio=prs$cuts$ratio),files=list(metrics_csv=basename(metrics_csv),metrics_shp=file.path('shapefile',basename(metrics_shp)),period_summary=basename(summary_path),terrain_qc=file.path('qc',basename(terrain_qc_csv)),presence_cuts=file.path('qc',basename(support_csv)),dtm=if(dtm_generated)basename(dtm_path) else NULL,normalized_laz=if(nzchar(norm_path))basename(norm_path) else NULL,normalized_catalog=if(nzchar(normalized_catalog))file.path('normalized_tiles','tiles.csv')else NULL,tile_qc=if(nzchar(tile_qc_csv))file.path('qc',basename(tile_qc_csv))else NULL,seam_qc=if(nzchar(seam_qc_csv))file.path('qc',basename(seam_qc_csv))else NULL,nchm=if(nzchar(chm_path))basename(chm_path) else NULL))
+  manifest_path<-file.path(run_dir,'period_manifest.json')
+  report_path<-file.path(run_dir,paste0('report_period_',PERIOD,'.html'));make_report(summary,preview,report_path)
+  outputs<-c(metrics_csv,metrics_shp,summary_path,manifest_path,terrain_qc_csv,support_csv,if(dtm_generated)dtm_path else '',norm_path,normalized_catalog,tile_qc_csv,seam_qc_csv,chm_path,qc_plot_files,report_path,log_path);outputs<-unique(c(outputs[nzchar(outputs)&file.exists(outputs)],manifest_path));summary$output_files<-outputs;jsonlite::write_json(summary,summary_path,pretty=TRUE,auto_unbox=TRUE,na='null')
+  manifest_csv<-file.path(run_dir,'output_manifest.csv');write.csv(data.frame(file=basename(outputs),path=outputs),manifest_csv,row.names=FALSE);summary$output_files<-unique(c(outputs,manifest_csv));jsonlite::write_json(summary,summary_path,pretty=TRUE,auto_unbox=TRUE,na='null')
+  required_files<-c(metrics_csv,metrics_shp,terrain_qc_csv,support_csv,dtm_path,normalized_catalog,norm_path,chm_path,summary_path,report_path,tile_qc_csv,seam_qc_csv);required_files<-required_files[nzchar(required_files)];if(!all(file.exists(required_files)))stop_run('Export recovery is missing required output files; no manifest committed.')
+  tmp_manifest<-paste0(manifest_path,'.tmp');jsonlite::write_json(manifest,tmp_manifest,pretty=TRUE,auto_unbox=TRUE,na='null',digits=NA);if(!file.rename(tmp_manifest,manifest_path))stop_run('Cannot commit period manifest.')
+  set_stage('complete',paste('Period package',PERIOD,'completed'),100);emit('result',task='period',status='success',runDir=run_dir,summaryPath=summary_path,reportPath=report_path,summary=summary);write_log('INFO','Period processing completed.')
+}
+
 run_pipeline <- function() {
+  if(mode=='resume'&&file.exists(file.path(run_dir,'export_state.rds'))){
+    set_stage('export','Recover saved metrics; no point cloud reload',89)
+    finish_period_export(readRDS(file.path(run_dir,'export_state.rds')));return(invisible(TRUE))
+  }
   validate_config(FALSE); PERIOD<-clean_period(p$period_code); idf<-trimws(as.character(p$tree_id_field)); peer_field<-trimws(as.character(p$peer_field %||% '')); tm<-toupper(as.character(p$terrain_mode %||% 'CSF_TIN'))
   buffer_m<-as_num(p$buffer_radius_m,2); min_veg<-as_num(p$min_veg_h_m,.30); dtm_res<-as_num(p$dtm_resolution_m,.5); train_frac<-as_num(p$holdout_train_frac,.8); seed<-as_int(p$holdout_seed,42L); min_ground<-as_int(p$holdout_min_ground,100L); max_ground<-as_int(p$holdout_max_ground,200000L); chunk<-as_int(p$metrics_chunk_size,250L); set_lidr_threads(as_int(p$threads,4L))
   input_n<-read_header_count(inputs$point_cloud,FALSE); engine<-choose_engine(p,input_n); normalized_catalog<-''; seam_qc_csv<-''; tile_qc_csv<-''; lp<-NULL
@@ -118,31 +157,16 @@ run_pipeline <- function() {
   }
   set_stage('metrics','Extract P95 and presence support',62); met<-metrics_all_trees(nlas,coords,min_veg,buffer_m,chunk,paste('Metrics',PERIOD),62,88,if(cp_on)cp_dir else NULL); rm(nlas); invisible(gc()); }
   if(nrow(met)!=nrow(trees))stop_run('Metric count differs from TREE_ID count.'); prs<-presence_support(met); metrics<-bind_cols(data.frame(tree_id=trees$tree_id,stringsAsFactors=FALSE),met,prs$flags); if(nzchar(peer_field))metrics$peer_group<-as.character(trees[[peer_field]])else metrics$peer_group<-NA_character_
-  metrics_csv<-file.path(run_dir,paste0('metrics_',PERIOD,'.csv'));write.csv(metrics,metrics_csv,row.names=FALSE)
-  shp_attr<-metrics%>%transmute(tree_id=tree_id,peer_grp=substr(peer_group,1,40),n_all=n_all,n_veg=n_veg,veg_ratio=veg_ratio,p95=p95,p99=p99,t10=top10,t20=top20,t30=top30,data_ok=data_ok,can_sup=canopy_support); metrics_sf<-trees%>%select(tree_id)%>%left_join(shp_attr,by='tree_id'); metrics_shp<-file.path(shp_dir,paste0('metrics_',PERIOD,'.shp'));safe_write_sf(metrics_sf,metrics_shp)
-  set_stage('export','Save period package',92); support_csv<-file.path(qc_dir,paste0('presence_cuts_',PERIOD,'.csv'));write.csv(data.frame(n_all_cut=prs$cuts$n_all,n_veg_cut=prs$cuts$n_veg,veg_ratio_cut=prs$cuts$ratio),support_csv,row.names=FALSE)
-  qc_plot_files<-character(0)
-  if(as_bool(p$create_qc_plots,TRUE)){
-    try({
-      x<-metrics$p95[is.finite(metrics$p95)]
-      if(length(x)>1L){f<-file.path(qc_dir,paste0('hist_p95_',PERIOD,'.png'));png(f,1600,1000,res=150);hist(x,breaks='FD',main=paste('P95 distribution',PERIOD),xlab='P95 normalized height (m)');dev.off();qc_plot_files<-c(qc_plot_files,f)}
-    },silent=TRUE)
-    try({
-      x<-metrics$n_all[is.finite(metrics$n_all)]
-      if(length(x)>1L){f<-file.path(qc_dir,paste0('hist_point_support_',PERIOD,'.png'));png(f,1600,1000,res=150);hist(x,breaks='FD',main=paste('Point Support',PERIOD),xlab='n_all points per buffer');dev.off();qc_plot_files<-c(qc_plot_files,f)}
-    },silent=TRUE)
-  }
-  summary<-list(task='period',processing_engine=engine,publisher='Fawaid Corp.',app_version=as.character(cfg$app$version%||%'0.8.4'),run_dir=run_dir,period_code=PERIOD,tree_count=nrow(trees),input_points=input_n,density_m2=avg_density,ground_count=n_ground,ground_pct=pct_ground,terrain_mode=tm,terrain_nmad_m=as_num(tq$nmad),terrain_rmse_m=as_num(tq$rmse),terrain_p95_abs_m=as_num(tq$p95_abs),terrain_bias_m=as_num(tq$median),terrain_rmse_raw_m=as_num(tq$rmse_raw),terrain_coverage=as_num(tq$coverage),terrain_seam_pass=if(is.null(tq$seam_pass))NULL else tq$seam_pass,terrain_n_valid=as_num(tq$n_valid),p95_median=if(any(is.finite(metrics$p95)))median(metrics$p95,na.rm=TRUE)else NA_real_,data_ok_count=sum(metrics$data_ok%in%TRUE),canopy_support_count=sum(metrics$canopy_support%in%TRUE),buffer_radius_m=buffer_m,min_veg_h_m=min_veg,positioning_quality=pos,master_period_code=if(nzchar(master))master else NA_character_)
-  preview<-head(metrics,25); summary$preview<-preview
-  summary_path<-file.path(run_dir,'period_summary.json'); jsonlite::write_json(summary,summary_path,pretty=TRUE,auto_unbox=TRUE,na='null')
-  # Explicit relative paths keep the package portable.
-  manifest<-list(schema_version='1.0',package_type='LIDR_MONITORING_PERIOD',publisher='Fawaid Corp.',app_version=summary$app_version,period_code=PERIOD,created_at=format(Sys.time(),'%Y-%m-%dT%H:%M:%S'),positioning_quality=pos,master_period_code=if(nzchar(master))master else NULL,xy_alignment_confirmed=TRUE,terrain_mode=tm,tree_id_field=idf,peer_field=if(nzchar(peer_field))peer_field else NULL,methodology=list(estimator='P95',buffer_radius_m=buffer_m,min_veg_h_m=min_veg,normalized_height=TRUE,engine=engine,large_settings=if(engine=='LARGE')list(tile_m=lp$tile,halo_m=lp$halo,seam_tolerance_m=lp$seam,algorithm_revision='disk-v1-exact-z',remove_duplicates=as_bool(p$remove_duplicates,TRUE),run_noise_filter=as_bool(p$run_noise_filter,TRUE),sor_k=as_int(p$sor_k,10L),sor_m=as_num(p$sor_m,3),csf_cloth=as_num(p$csf_cloth_resolution,.5),csf_threshold=as_num(p$csf_class_threshold,.3),csf_rigidness=as_int(p$csf_rigidness,2L),dtm_resolution_m=dtm_res,min_normalized_z_m=as_num(p$min_normalized_z_m,-.1),train_frac=train_frac,seed=seed,min_ground=min_ground,max_ground=max_ground,threads=as_int(p$threads,4L))else NULL,settings=p[c('terrain_mode','remove_duplicates','run_noise_filter','sor_k','sor_m','csf_cloth_resolution','csf_class_threshold','csf_rigidness','dtm_resolution_m','min_normalized_z_m','holdout_train_frac','holdout_seed','holdout_min_ground','holdout_max_ground')]),runtime=list(r=R.version.string,packages=as.list(vapply(c('lidR','sf','terra','dplyr','RCSF'),function(x)as.character(utils::packageVersion(x)),character(1)))),terrain_qc=list(nmad_m=summary$terrain_nmad_m,rmse_m=summary$terrain_rmse_m,p95_abs_m=summary$terrain_p95_abs_m,bias_m=as_num(tq$median),rmse_raw_m=as_num(tq$rmse_raw),coverage=as_num(tq$coverage),n_valid=as_num(tq$n_valid),seam_pass=if(is.null(tq$seam_pass))NULL else tq$seam_pass),support_cuts=list(n_all=prs$cuts$n_all,n_veg=prs$cuts$n_veg,veg_ratio=prs$cuts$ratio),files=list(metrics_csv=basename(metrics_csv),metrics_shp=file.path('shapefile',basename(metrics_shp)),period_summary=basename(summary_path),terrain_qc=file.path('qc',basename(terrain_qc_csv)),presence_cuts=file.path('qc',basename(support_csv)),dtm=if(dtm_generated)basename(dtm_path) else NULL,normalized_laz=if(nzchar(norm_path))basename(norm_path) else NULL,normalized_catalog=if(nzchar(normalized_catalog))file.path('normalized_tiles','tiles.csv')else NULL,tile_qc=if(nzchar(tile_qc_csv))file.path('qc',basename(tile_qc_csv))else NULL,seam_qc=if(nzchar(seam_qc_csv))file.path('qc',basename(seam_qc_csv))else NULL,nchm=if(nzchar(chm_path))basename(chm_path) else NULL))
-  manifest_path<-file.path(run_dir,'period_manifest.json')
-  report_path<-file.path(run_dir,paste0('report_period_',PERIOD,'.html'));make_report(summary,preview,report_path)
-  outputs<-c(metrics_csv,metrics_shp,summary_path,manifest_path,terrain_qc_csv,support_csv,if(dtm_generated)dtm_path else '',norm_path,normalized_catalog,tile_qc_csv,seam_qc_csv,chm_path,qc_plot_files,report_path,log_path);outputs<-unique(c(outputs[nzchar(outputs)&file.exists(outputs)],manifest_path));summary$output_files<-outputs;jsonlite::write_json(summary,summary_path,pretty=TRUE,auto_unbox=TRUE,na='null')
-  manifest_csv<-file.path(run_dir,'output_manifest.csv');write.csv(data.frame(file=basename(outputs),path=outputs),manifest_csv,row.names=FALSE);summary$output_files<-unique(c(outputs,manifest_csv));jsonlite::write_json(summary,summary_path,pretty=TRUE,auto_unbox=TRUE,na='null')
-  tmp_manifest<-paste0(manifest_path,'.tmp');jsonlite::write_json(manifest,tmp_manifest,pretty=TRUE,auto_unbox=TRUE,na='null',digits=NA);if(!file.rename(tmp_manifest,manifest_path))stop_run('Cannot commit period manifest.')
-  set_stage('complete',paste('Period package',PERIOD,'completed'),100);emit('result',task='period',status='success',runDir=run_dir,summaryPath=summary_path,reportPath=report_path,summary=summary);write_log('INFO','Period processing completed.')
+  # Retain only small final export state, even when the optional normalized-LAS checkpoint is off.
+  set_stage('export','Save export-only recovery checkpoint',89)
+  state<-mget(c('PERIOD', 'idf', 'peer_field', 'tm', 'buffer_m', 'min_veg', 'dtm_res', 'train_frac', 'seed', 'min_ground', 'max_ground', 'input_n', 'engine', 'normalized_catalog', 'seam_qc_csv', 'tile_qc_csv', 'lp', 'trees', 'prs', 'metrics', 'avg_density', 'n_ground', 'pct_ground', 'tq', 'terrain_qc_csv', 'dtm_path', 'dtm_generated', 'norm_path', 'chm_path', 'pos', 'master'),envir=environment(),inherits=FALSE)
+  state$trees<-state$trees[, 'tree_id',drop=FALSE]
+  state$config<-cfg;state$runtime<-export_runtime_identity()
+  export_checkpoint<-file.path(run_dir,'export_state.rds')
+  atomic_rds(state,export_checkpoint)
+  write_log('INFO',paste('Export-only recovery checkpoint saved:',export_checkpoint))
+  finish_period_export(state)
+
 }
 
 status_code<-0L

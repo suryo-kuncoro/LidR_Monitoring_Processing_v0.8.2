@@ -373,11 +373,14 @@ ipcMain.handle('period:resume', async (_event,payload)=>{
     if(activeProcess)throw new Error('A process is already running.');
     const folder=path.resolve(payload.folder||''); const configPath=path.join(folder,'run_config.json');
     const config=JSON.parse(fs.readFileSync(configPath,'utf8'));
-    if(config.parameters?.processing_mode==='LARGE')throw new Error('Disk-backed resume is not supported; start a new run.');
+    const exportOnly=fs.existsSync(path.join(folder,'export_state.rds'));
+    if(!exportOnly&&config.parameters?.processing_mode==='LARGE')throw new Error('LARGE resume requires a completed export checkpoint.');
     if(config.task!=='period'||config.app?.version!==app.getVersion()||path.resolve(config.app?.run_dir||'')!==folder)throw new Error('Select an incomplete period run from this exact application version.');
     if(fs.existsSync(path.join(folder,'period_manifest.json')))throw new Error('This run already has a period manifest. Start a new run instead.');
-    if(!fs.existsSync(path.join(folder,'checkpoint','normalized.rds'))||!fs.existsSync(path.join(folder,'checkpoint','identity.rds')))throw new Error('No completed normalization checkpoint was found. Start a new run.');
-    const errors=validationForTask(config,'period');if(errors.length)throw new Error(errors.join('\n'));
+    if(!exportOnly){
+      if(!fs.existsSync(path.join(folder,'checkpoint','normalized.rds'))||!fs.existsSync(path.join(folder,'checkpoint','identity.rds')))throw new Error('No completed export or normalization checkpoint was found.');
+      const errors=validationForTask(config,'period');if(errors.length)throw new Error(errors.join('\n'));
+    }
     const rscriptPath=getRscriptPath(payload.rscriptPath);if(!rscriptPath)throw new Error('Rscript.exe not found.');
     emitToRenderer({type:'run-created',task:'period',runDir:folder,configPath});
     runRProcess({rscriptPath,scriptName:'period_pipeline.R',args:['resume',configPath],modeName:'period'}).catch(e=>emitToRenderer({type:'fatal',task:'period',message:e.message,runDir:folder}));

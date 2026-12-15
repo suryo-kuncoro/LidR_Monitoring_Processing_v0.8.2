@@ -1,5 +1,4 @@
-HF1 local checks
-
+HF2 local checks
 
 > lidr-monitoring-processing@0.8.4 test
 > node --test tests/*.test.js
@@ -8,73 +7,73 @@ TAP version 13
 # Subtest: legacy unsigned count
 ok 1 - legacy unsigned count
   ---
-  duration_ms: 2.708992
+  duration_ms: 3.123397
   type: 'test'
   ...
 # Subtest: uint64 header above 32-bit signed range rejected before load
 ok 2 - uint64 header above 32-bit signed range rejected before load
   ---
-  duration_ms: 2.545126
+  duration_ms: 2.529173
   type: 'test'
   ...
 # Subtest: uint64 above uint32 range is read exactly
 ok 3 - uint64 above uint32 range is read exactly
   ---
-  duration_ms: 0.947062
+  duration_ms: 1.221427
   type: 'test'
   ...
 # Subtest: boundary count passes header check regardless of RAM estimate
 ok 4 - boundary count passes header check regardless of RAM estimate
   ---
-  duration_ms: 1.381485
+  duration_ms: 1.252133
   type: 'test'
   ...
 # Subtest: memory estimate is informational for both period and registration
 ok 5 - memory estimate is informational for both period and registration
   ---
-  duration_ms: 1.322758
+  duration_ms: 1.305643
   type: 'test'
   ...
 # Subtest: empty header rejected
 ok 6 - empty header rejected
   ---
-  duration_ms: 0.878156
+  duration_ms: 1.602921
   type: 'test'
   ...
 # Subtest: truncated header rejected
 ok 7 - truncated header rejected
   ---
-  duration_ms: 0.704244
+  duration_ms: 0.996108
   type: 'test'
   ...
 # Subtest: non-finite RAM estimate does not reject a valid header
 ok 8 - non-finite RAM estimate does not reject a valid header
   ---
-  duration_ms: 0.931383
+  duration_ms: 0.92422
   type: 'test'
   ...
 # Subtest: three billion point header routes to LARGE without RAM rejection
 ok 9 - three billion point header routes to LARGE without RAM rejection
   ---
-  duration_ms: 1.76806
+  duration_ms: 1.632495
   type: 'test'
   ...
 # Subtest: AUTO selects GLOBAL for small clouds deterministically
 ok 10 - AUTO selects GLOBAL for small clouds deterministically
   ---
-  duration_ms: 1.304679
+  duration_ms: 1.207085
   type: 'test'
   ...
 # Subtest: registration uses streaming even above signed 32-bit limit
 ok 11 - registration uses streaming even above signed 32-bit limit
   ---
-  duration_ms: 0.790259
+  duration_ms: 0.669506
   type: 'test'
   ...
 # Subtest: count above exact numeric range is rejected rather than rounded
 ok 12 - count above exact numeric range is rejected rather than rounded
   ---
-  duration_ms: 2.477058
+  duration_ms: 1.567227
   type: 'test'
   ...
 1..12
@@ -85,8 +84,7 @@ ok 12 - count above exact numeric range is rejected rather than rounded
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 82.219197
-
+# duration_ms 81.746171
 
 > lidr-monitoring-processing@0.8.4 verify
 > node scripts/verify_project.js
@@ -104,6 +102,8 @@ OK: stream/las_stream.py
 OK: stream/requirements.txt
 OK: tests/test_stream.py
 OK: tests/test_period.R
+OK: scripts/recover_metrics_shp.R
+OK: docs/HOTFIX_EXPORT.md
 OK: r/safety_helpers.R
 OK: r/registration_pipeline.R
 OK: r/period_pipeline.R
@@ -145,6 +145,9 @@ ASSERT OK: r/large_period.R -> metrics_one_z
 ASSERT OK: r/compare_pipeline.R -> disk-v1-exact-z
 ASSERT OK: r/period_pipeline.R -> terrain_holdout_qc
 ASSERT OK: r/period_pipeline.R -> presence_support
+ASSERT OK: r/safety_helpers.R -> write_verified_shp
+ASSERT OK: r/period_pipeline.R -> export_state.rds
+ASSERT OK: src/main.js -> export_state.rds
 ASSERT OK: r/compare_pipeline.R -> T_TECH
 ASSERT OK: r/compare_pipeline.R -> NEGATIVE_HEIGHT_OUTLIER
 ASSERT OK: r/compare_pipeline.R -> 'NO_RECHECK'
@@ -158,6 +161,4 @@ ASSERT OK: docs/QUICK_START.md -> Master Alignment
 ASSERT OK: src/las-preflight.js -> readBigUInt64LE
 ASSERT OK: r/period_pipeline.R -> normalized.rds
 ASSERT OK: r/compare_pipeline.R -> check_geometry
-
-Standalone Python argparse: decimal literal 1000000 accepted; scientific notation 1e+06 rejected as expected.
-NOT RUN: R regression/parser, actual streaming, PyInstaller, Windows EXE, real large point clouds.
+NOT RUN: R parser/regression, GDAL write/readback, actual LAS/LAZ streaming, Windows EXE; must pass CI.

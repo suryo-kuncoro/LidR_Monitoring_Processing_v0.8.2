@@ -29,3 +29,7 @@ See [English Quick Start](docs/QUICK_START.md), [Scientific Notes](docs/SCIENTIF
 
 ## Status
 Build-ready source candidate; no Windows EXE or end-to-end R/LAZ tests executed locally. Header tests do not prove real processing of three billion points. Scientific equivalence and absolute accuracy require validation before production.
+
+## Hotfix 2 — verified shapefile export
+
+See [export recovery instructions](docs/HOTFIX_EXPORT.md). Both engines automatically save a small export-only checkpoint once metrics finish. The original GLOBAL normalization checkpoint option is unchanged. A failed pre-HF2 run may have recoverable metrics CSV; the standalone recovery script reconstructs SHP only, not a certified period package.

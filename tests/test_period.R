@@ -14,6 +14,12 @@ q<-read.csv(file.path(run,'qc','tile_qc.csv'));stopifnot(sum(q$input)==npoints(l
 manifest<-fromJSON(file.path(run,'period_manifest.json'));stopifnot(manifest$methodology$engine=='LARGE',manifest$methodology$large_settings$algorithm_revision=='disk-v1-exact-z')
 # Exercise GLOBAL on the same small cloud; compare exact metrics for a fixed external DTM.
 run2<-file.path(root,'global');dir.create(run2);cfg$app$run_dir<-run2;cfg$parameters$processing_mode<-'GLOBAL';cf2<-file.path(run2,'config.json');write_json(cfg,cf2,auto_unbox=TRUE)
-rc<-system2(file.path(R.home('bin'),'Rscript.exe'),args=c('r/period_pipeline.R','run',shQuote(cf2)),stdout='',stderr='');stopifnot(rc==0)
+# Force a destination collision after metrics, then recover without the source point cloud.
+dir.create(file.path(run2,'shapefile','metrics_P1.shp'),recursive=TRUE)
+rc<-system2(file.path(R.home('bin'),'Rscript.exe'),args=c('r/period_pipeline.R','run',shQuote(cf2)),stdout='',stderr='');stopifnot(rc!=0,file.exists(file.path(run2,'export_state.rds')),file.exists(file.path(run2,'metrics_P1.csv')),!file.exists(file.path(run2,'period_manifest.json')))
+unlink(file.path(run2,'shapefile','metrics_P1.shp'),recursive=TRUE)
+unlink(f)
+rc<-system2(file.path(R.home('bin'),'Rscript.exe'),args=c('r/period_pipeline.R','resume',shQuote(cf2)),stdout='',stderr='');stopifnot(rc==0,file.exists(file.path(run2,'period_manifest.json')))
+
 m2<-read.csv(file.path(run2,'metrics_P1.csv'),colClasses=c(tree_id='character'));stopifnot(isTRUE(all.equal(m[c('tree_id','n_all','n_veg','p95','p99','top10','top20','top30')],m2[c('tree_id','n_all','n_veg','p95','p99','top10','top20','top30')],tolerance=1e-9)))
 cat('LARGE period tile boundary and fixed-terrain GLOBAL metric consistency test passed.\n');unlink(root,recursive=TRUE)

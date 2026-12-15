@@ -16,10 +16,15 @@ stopifnot(identical(valid_ids(c('001','002')),c('001','002')))
 stopifnot(inherits(try(valid_ids(c('001',' 001')),silent=TRUE),'try-error'))
 stopifnot(inherits(try(valid_ids(c('')),silent=TRUE),'try-error'))
 root<-tempfile('lidr-regression-');dir.create(root);on.exit_dummy<-NULL
+test_sf<-st_as_sf(data.frame(tree_id=c('0001','0002'),peer_grp=c('Blok \u00e9','A'),p95=c(1.25,NA_real_),x=c(500000,500002),y=c(9300000,9300000)),coords=c('x','y'),crs=32748)
+write_verified_shp(test_sf,file.path(root,'export_test.shp'))
+check_sf<-st_read(file.path(root,'export_test.shp'),quiet=TRUE)
+stopifnot(identical(check_sf$tree_id,c('0001','0002')),isTRUE(all.equal(check_sf$p95,test_sf$p95)))
 cp<-file.path(root,'checkpoint.rds');atomic_rds(list(a=1:3),cp);stopifnot(identical(readRDS(cp),list(a=1:3)))
 stopifnot(inherits(try(atomic_rds(1,cp),silent=TRUE),'try-error'))
 # Parse each backend before running.
 for(f in list.files('r',pattern='[.]R$',full.names=TRUE))parse(f)
+parse('scripts/recover_metrics_shp.R')
 mk_pkg<-function(code,old=FALSE,shift=0){
   dir<-file.path(root,code);dir.create(dir);dir.create(file.path(dir,'shapefile'))
   ids<-as.character(1:5);h<-c(1,1.2,1.3,1.4,NA_real_)
