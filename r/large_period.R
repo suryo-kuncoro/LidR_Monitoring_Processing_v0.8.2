@@ -33,7 +33,7 @@ large_period <- function(PERIOD,idf,peer_field,tm,buffer_m,min_veg,dtm_res,train
   dtm_tiles<-file.path(scratch,'dtm'); chm_tiles<-file.path(scratch,'chm'); dir.create(dtm_tiles); dir.create(chm_tiles)
   set_stage('load','Stream LAS/LAZ into disk tiles',5); write_log('INFO',sprintf('LARGE mode | header %.0f points | tile %.0f m | halo %.1f m | cap %.0f points',input_n,tile,halo,cap))
   write_log('INFO','Raw LAS tiles are uncompressed. Ensure adequate disk space for raw, exact metric intermediates and output. No downsampling.')
-  stream_call(c('split',inputs$point_cloud,raw_dir,'--tile',tile,'--batch',lp$batch,'--limit',cap))
+  stream_call(c('split',inputs$point_cloud,raw_dir,'--tile',stream_count_arg(tile),'--batch',stream_count_arg(lp$batch),'--limit',stream_count_arg(cap)))
   ix<-read.csv(file.path(raw_dir,'tiles.csv'),colClasses=c('numeric','numeric','numeric','character'),stringsAsFactors=FALSE)
   if(!nrow(ix)||sum(ix$n)!=input_n||anyDuplicated(paste(ix$ix,ix$iy)))stop_run('Invalid raw tile manifest.')
   ix$path<-file.path(raw_dir,ix$file); ix$key<-paste(ix$ix,ix$iy,sep=':'); if(!all(file.exists(ix$path)))stop_run('Raw tile missing.')

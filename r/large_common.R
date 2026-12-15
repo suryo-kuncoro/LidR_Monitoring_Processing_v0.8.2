@@ -1,3 +1,11 @@
+# Serialize integer-valued CLI arguments before c() coerces them to character.
+# sprintf avoids scientific notation and preserves whole counts beyond int32.
+stream_count_arg <- function(x) {
+  if (!is.numeric(x) || length(x) != 1L || !is.finite(x) ||
+      x < 1 || x > 2^53 - 1 || x != floor(x))
+    stop('Streaming count must be a positive, exactly representable whole number.', call.=FALSE)
+  sprintf('%.0f', x)
+}
 # Native streaming helper: only bounded batches are decoded.
 stream_call <- function(args) {
   exe <- Sys.getenv('LIDR_STREAM_EXE',unset='')

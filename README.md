@@ -3,6 +3,8 @@
 
 Based on v0.8.3, with an additional bounded-memory, disk-backed engine derived from the experimental v0.9.0 source. It is a custom spatial tile catalog, not a direct call to lidR LAScatalog. Full input density is retained; configured duplicate/noise QC and the original normalized-Z/vegetation filters still apply. No downsampling or automatic DTM coarsening.
 
+**HF1:** Streaming CLI integer serialization fix. See [hotfix notes](docs/HOTFIX_STREAM_ARGS.md).
+
 ## Build Windows EXEs
 1. Extract the FULL project. Copy its contents (including `.github` and hidden `.gitkeep` files) to the repository root. For a v0.8.3 repository, the PATCH contains only added/changed files. Commit the update.
 2. GitHub → Actions → Build Windows EXE → Run workflow → branch → `bundle_r = true`. Start a NEW run, not a rerun of an earlier commit.

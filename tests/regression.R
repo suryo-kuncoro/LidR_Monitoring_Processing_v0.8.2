@@ -1,6 +1,17 @@
 options(warn=1)
 suppressPackageStartupMessages({library(jsonlite);library(sf);library(dplyr)})
 source('r/safety_helpers.R')
+source('r/large_common.R')
+# CLI integers must remain decimal strings even when R prefers scientific notation.
+old_scipen <- getOption('scipen'); options(scipen=-999)
+counts <- c(1, 300, 500000, 1000000, 10000000, 2147483648, 3000000000)
+stopifnot(identical(vapply(counts, stream_count_arg, character(1)),
+  c('1','300','500000','1000000','10000000','2147483648','3000000000')))
+for (bad in list(NA_real_, Inf, 0, -1, 1.5, 2^53, c(1,2)))
+  stopifnot(inherits(try(stream_count_arg(bad), silent=TRUE), 'try-error'))
+stopifnot(identical(c('--tile',stream_count_arg(100),'--batch',stream_count_arg(500000),'--limit',stream_count_arg(1000000)),
+  c('--tile','100','--batch','500000','--limit','1000000')))
+options(scipen=old_scipen)
 stopifnot(identical(valid_ids(c('001','002')),c('001','002')))
 stopifnot(inherits(try(valid_ids(c('001',' 001')),silent=TRUE),'try-error'))
 stopifnot(inherits(try(valid_ids(c('')),silent=TRUE),'try-error'))

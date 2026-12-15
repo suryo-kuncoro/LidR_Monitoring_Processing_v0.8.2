@@ -129,7 +129,7 @@ run_pipeline <- function(){
   set_stage('load','Inspect target and master LAS headers',48); target_path<-as_chr(i$target_point_cloud);master_path<-as_chr(i$master_point_cloud); target_n<-read_header_count(target_path,FALSE)
   set_stage('transform','Stream registered LAS/LAZ',58);out_laz<-file.path(run_dir,paste0('registered_',TARGET,'_to_',MASTER,'.laz'))
   spec<-file.path(run_dir,'stream_transform.json');jsonlite::write_json(list(A=unname(fit$scale*fit$R),translation=as.numeric(fit$translation)),spec,auto_unbox=TRUE,digits=NA)
-  batch<-min(2000000,max(10000,as_num(p$las_chunk_size,500000)));stream_call(c('transform',target_path,master_path,out_laz,spec,'--batch',batch));if(read_header_count(out_laz,FALSE)!=target_n)stop_run('Registered point count mismatch.')
+  batch<-min(2000000,max(10000,as_num(p$las_chunk_size,500000)));stream_call(c('transform',target_path,master_path,out_laz,spec,'--batch',stream_count_arg(batch)));if(read_header_count(out_laz,FALSE)!=target_n)stop_run('Registered point count mismatch.')
   set_stage('export','Export registration QC report',90)
   residuals<-data.frame(id=pair$id,before_dx=before_res[,1],before_dy=before_res[,2],before_dz=before_res[,3],before_m=before_d,after_dx=after_res[,1],after_dy=after_res[,2],after_dz=after_res[,3],after_m=after_d,loo_m=loo,stringsAsFactors=FALSE);res_csv<-file.path(run_dir,'registration_control_residuals.csv');write.csv(residuals,res_csv,row.names=FALSE)
   mat_csv<-file.path(run_dir,'registration_transform_matrix.csv');write.csv(fit$matrix,mat_csv,row.names=FALSE)
