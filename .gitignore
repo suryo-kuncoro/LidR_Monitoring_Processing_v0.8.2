@@ -5,3 +5,10 @@ release/
 .DS_Store
 vendor/R/*
 !vendor/R/.gitkeep
+
+vendor/stream/*
+!vendor/stream/.gitkeep
+stream-build/
+build/
+*.spec
+__pycache__/
