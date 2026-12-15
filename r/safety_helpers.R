@@ -7,8 +7,8 @@ read_header_count <- function(path, enforce_limit=TRUE) {
   if(major!=1 || minor>4 || hs<227 || offset<hs || offset>file.info(path)$size) stop('Invalid LAS version or header offsets.',call.=FALSE)
   legacy <- u(107,4); count <- legacy
   if(minor==4) {if(length(h)<375L||hs<375)stop('Truncated LAS 1.4 header.',call.=FALSE); lo<-u(247,4);hi<-u(251,4); if(hi>0||lo>0)count<-hi*4294967296+lo}
-  if(!is.finite(count)||count<=0)stop('Empty or invalid point cloud.',call.=FALSE)
-  if(enforce_limit&&count>2147483647)stop('Point count exceeds the global engine signed 32-bit limit. Use smaller datasets.',call.=FALSE)
+  if(!is.finite(count)||count<=0||count>2^53-1)stop('Empty or invalid point cloud.',call.=FALSE)
+  if(enforce_limit&&count>2147483647)stop('Point count exceeds the global engine signed 32-bit limit. Select LARGE or use smaller datasets.',call.=FALSE)
   if(.Machine$sizeof.pointer!=8)stop('A 64-bit R runtime is required.',call.=FALSE)
   count
 }

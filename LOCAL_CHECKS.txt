@@ -1,14 +1,94 @@
-Local verification — v0.8.3
-Source baseline: supplied v0.8.2 FULL ZIP.
-JS syntax OK: src/preload.js
-JS syntax OK: src/las-preflight.js
-JS syntax OK: src/main.js
-JS syntax OK: src/renderer/app.js
-JS syntax OK: scripts/verify_packaged_resources.js
-JS syntax OK: scripts/verify_project.js
-JS syntax OK: tests/las-preflight.test.js
+$ npm test
 
-> lidr-monitoring-processing@0.8.3 verify
+> lidr-monitoring-processing@0.8.4 test
+> node --test tests/*.test.js
+
+TAP version 13
+# Subtest: legacy unsigned count
+ok 1 - legacy unsigned count
+  ---
+  duration_ms: 2.625338
+  type: 'test'
+  ...
+# Subtest: uint64 header above 32-bit signed range rejected before load
+ok 2 - uint64 header above 32-bit signed range rejected before load
+  ---
+  duration_ms: 2.822908
+  type: 'test'
+  ...
+# Subtest: uint64 above uint32 range is read exactly
+ok 3 - uint64 above uint32 range is read exactly
+  ---
+  duration_ms: 0.993184
+  type: 'test'
+  ...
+# Subtest: boundary count passes header check regardless of RAM estimate
+ok 4 - boundary count passes header check regardless of RAM estimate
+  ---
+  duration_ms: 1.104752
+  type: 'test'
+  ...
+# Subtest: memory estimate is informational for both period and registration
+ok 5 - memory estimate is informational for both period and registration
+  ---
+  duration_ms: 1.321345
+  type: 'test'
+  ...
+# Subtest: empty header rejected
+ok 6 - empty header rejected
+  ---
+  duration_ms: 1.093966
+  type: 'test'
+  ...
+# Subtest: truncated header rejected
+ok 7 - truncated header rejected
+  ---
+  duration_ms: 0.639386
+  type: 'test'
+  ...
+# Subtest: non-finite RAM estimate does not reject a valid header
+ok 8 - non-finite RAM estimate does not reject a valid header
+  ---
+  duration_ms: 0.601072
+  type: 'test'
+  ...
+# Subtest: three billion point header routes to LARGE without RAM rejection
+ok 9 - three billion point header routes to LARGE without RAM rejection
+  ---
+  duration_ms: 1.34025
+  type: 'test'
+  ...
+# Subtest: AUTO selects GLOBAL for small clouds deterministically
+ok 10 - AUTO selects GLOBAL for small clouds deterministically
+  ---
+  duration_ms: 1.163754
+  type: 'test'
+  ...
+# Subtest: registration uses streaming even above signed 32-bit limit
+ok 11 - registration uses streaming even above signed 32-bit limit
+  ---
+  duration_ms: 1.035737
+  type: 'test'
+  ...
+# Subtest: count above exact numeric range is rejected rather than rounded
+ok 12 - count above exact numeric range is rejected rather than rounded
+  ---
+  duration_ms: 1.852988
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 91.813123
+
+$ npm run verify
+
+> lidr-monitoring-processing@0.8.4 verify
 > node scripts/verify_project.js
 
 OK: package.json
@@ -18,6 +98,12 @@ OK: src/renderer/index.html
 OK: src/renderer/styles.css
 OK: src/renderer/app.js
 OK: src/las-preflight.js
+OK: r/large_common.R
+OK: r/large_period.R
+OK: stream/las_stream.py
+OK: stream/requirements.txt
+OK: tests/test_stream.py
+OK: tests/test_period.R
 OK: r/safety_helpers.R
 OK: r/registration_pipeline.R
 OK: r/period_pipeline.R
@@ -31,7 +117,7 @@ OK: docs/QUICK_START.md
 OK: docs/TEST_PLAN.md
 OK: tests/regression.R
 OK: tests/las-preflight.test.js
-ASSERT OK: package.json -> 0.8.3
+ASSERT OK: package.json -> 0.8.4
 ASSERT OK: package.json -> Fawaid Corp.
 ASSERT OK: package.json -> LidR Monitoring & Processing
 ASSERT OK: package.json -> --publish never
@@ -50,6 +136,9 @@ ASSERT OK: r/registration_pipeline.R -> registered_
 ASSERT OK: r/registration_pipeline.R -> registration_manifest.json
 ASSERT OK: r/period_pipeline.R -> period_manifest.json
 ASSERT OK: r/period_pipeline.R -> Classification!=18L
+ASSERT OK: r/period_pipeline.R -> large_period(
+ASSERT OK: r/large_period.R -> metrics_one_z
+ASSERT OK: r/compare_pipeline.R -> disk-v1-exact-z
 ASSERT OK: r/period_pipeline.R -> terrain_holdout_qc
 ASSERT OK: r/period_pipeline.R -> presence_support
 ASSERT OK: r/compare_pipeline.R -> T_TECH
@@ -66,67 +155,30 @@ ASSERT OK: src/las-preflight.js -> readBigUInt64LE
 ASSERT OK: r/period_pipeline.R -> normalized.rds
 ASSERT OK: r/compare_pipeline.R -> check_geometry
 
+$ node --check src/las-preflight.js
 
-> lidr-monitoring-processing@0.8.3 test
-> node --test tests/*.test.js
+$ node --check src/main.js
 
-TAP version 13
-# Subtest: legacy unsigned count
-ok 1 - legacy unsigned count
-  ---
-  duration_ms: 5.463876
-  type: 'test'
-  ...
-# Subtest: uint64 header above 32-bit signed range rejected before load
-ok 2 - uint64 header above 32-bit signed range rejected before load
-  ---
-  duration_ms: 1.850465
-  type: 'test'
-  ...
-# Subtest: uint64 above uint32 range is read exactly
-ok 3 - uint64 above uint32 range is read exactly
-  ---
-  duration_ms: 2.299141
-  type: 'test'
-  ...
-# Subtest: boundary count passes header check regardless of RAM estimate
-ok 4 - boundary count passes header check regardless of RAM estimate
-  ---
-  duration_ms: 1.389281
-  type: 'test'
-  ...
-# Subtest: memory estimate is informational for both period and registration
-ok 5 - memory estimate is informational for both period and registration
-  ---
-  duration_ms: 1.531155
-  type: 'test'
-  ...
-# Subtest: empty header rejected
-ok 6 - empty header rejected
-  ---
-  duration_ms: 0.814206
-  type: 'test'
-  ...
-# Subtest: truncated header rejected
-ok 7 - truncated header rejected
-  ---
-  duration_ms: 0.861006
-  type: 'test'
-  ...
-# Subtest: non-finite RAM estimate does not reject a valid header
-ok 8 - non-finite RAM estimate does not reject a valid header
-  ---
-  duration_ms: 0.901286
-  type: 'test'
-  ...
-1..8
-# tests 8
-# suites 0
-# pass 8
-# fail 0
-# cancelled 0
-# skipped 0
-# todo 0
-# duration_ms 92.272966
+$ node --check src/preload.js
 
-Scientific backend sources unchanged except fallback version labels. R and Windows runtime tests not executed locally.
+$ node --check src/renderer/app.js
+
+$ node --check scripts/verify_packaged_resources.js
+
+$ node --check scripts/verify_project.js
+
+Python AST OK: stream/las_stream.py
+Python AST OK: tests/test_stream.py
+YAML structural parse OK (not GitHub execution)
+UI literal element references: 68 mapped; no duplicate IDs.
+R delimiter scan OK (not runtime/parser test): r/check_environment.R
+R delimiter scan OK (not runtime/parser test): r/install_packages.R
+R delimiter scan OK (not runtime/parser test): r/registration_pipeline.R
+R delimiter scan OK (not runtime/parser test): r/large_period.R
+R delimiter scan OK (not runtime/parser test): r/safety_helpers.R
+R delimiter scan OK (not runtime/parser test): r/period_pipeline.R
+R delimiter scan OK (not runtime/parser test): r/compare_pipeline.R
+R delimiter scan OK (not runtime/parser test): r/large_common.R
+R delimiter scan OK (not runtime/parser test): tests/regression.R
+R delimiter scan OK (not runtime/parser test): tests/test_period.R
+NOT RUN: R parser/execution; real LAS/LAZ helper; PyInstaller; Windows build; real 1.848B or 3B points. Rscript and laspy/lazrs unavailable locally; CI contains tests.

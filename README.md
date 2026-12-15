@@ -1,31 +1,29 @@
-# LidR Monitoring & Processing v0.8.3
-**Publisher: Fawaid Corp.** · Windows x64 · Precision & Stability Edition
+# LidR Monitoring & Processing v0.8.4
+**Fawaid Corp. · Windows x64 · Disk-backed Precision & Stability**
 
-A desktop application for relative-height monitoring using globally processed dense point clouds, independent period packages and rolling comparison. Based on the v0.8.1 global engine; the experimental large-dataset tiling engine is not included.
+Based on v0.8.3, with an additional bounded-memory, disk-backed engine derived from the experimental v0.9.0 source. It is a custom spatial tile catalog, not a direct call to lidR LAScatalog. Full input density is retained; configured duplicate/noise QC and the original normalized-Z/vegetation filters still apply. No downsampling or automatic DTM coarsening.
 
-## Build with GitHub Actions
-1. Extract the FULL ZIP and upload the contents of its project folder (including hidden `.github` and `vendor/R/.gitkeep`) to the root of a GitHub repository. For a clean rebrand, use a fresh repository or replace all prior project files.
-2. Open **Actions → Build Windows EXE → Run workflow**, select the branch and leave `bundle_r = true` for a self-contained build.
-3. Download the artifact from the successful workflow run. It contains:
-   - `LidR-Monitoring-Processing-Portable-0.8.3.exe`
-   - `LidR-Monitoring-Processing-Setup-0.8.3.exe`
-4. Extract the artifact, then run Portable (no installation) or Setup (per-user installation). No administrator privileges should normally be necessary; corporate application-control rules may still block unsigned executables. Fawaid Corp. is application publisher/company metadata, not an Authenticode signature.
+## Build Windows EXEs
+1. Extract the FULL project. Copy its contents (including `.github` and hidden `.gitkeep` files) to the repository root. For a v0.8.3 repository, the PATCH contains only added/changed files. Commit the update.
+2. GitHub → Actions → Build Windows EXE → Run workflow → branch → `bundle_r = true`. Start a NEW run, not a rerun of an earlier commit.
+3. CI builds the streaming helper with Python, installs R/lidR, runs tests, builds Electron, checks packaged resources, and uploads the artifact. If a test fails, no EXE should be published; inspect the failing step.
+4. Download the artifact from the successful run and extract:
+   - `LidR-Monitoring-Processing-Portable-0.8.4.exe`
+   - `LidR-Monitoring-Processing-Setup-0.8.4.exe`
 
-## User workflow
-- **Master Alignment (optional):** only for periods requiring correction. Review matched control residuals and independently confirm XY registration.
-- **Process One Period:** input one LAS/LAZ plus permanent tree point IDs and terrain settings; save a complete period package.
-- **Compare 2 Periods:** select PREV and CURR package folders. No raw LAS reload. For the next period, process only the new dataset and compare with the previous package.
+Python is build-time only and the native helper is packaged. With bundled R, no separate R/Python/Node installation is intended on the target machine. Publisher metadata is not an Authenticode signature; corporate execution rules may still block unsigned EXEs.
 
-Read [English Quick Start](docs/QUICK_START.md), [Scientific Notes](docs/SCIENTIFIC_NOTES.md), [Architecture](docs/ARCHITECTURE.md), [Test Plan](docs/TEST_PLAN.md) and [Build Status](docs/BUILD_STATUS.md). The in-app User Guide opens `docs/reference_tutorial.html`.
+## Processing
+1. Optional Registration QC / Master Alignment: matched controls, existing fit/LOO gate, streaming transform. Both LAS headers must have a valid matching projected CRS in metres; waveform formats are unsupported by the streaming helper.
+2. Process One Period: choose LARGE (default), GLOBAL, or AUTO. Verify XY and supply the correct fallback EPSG if LAS metadata is missing. LARGE streams the input in batches to non-overlapping spatial tiles, runs buffered local QC/CSF/TIN or external DTM, normalizes, computes full-circle P95/P99/Top10/20/30 from exact normalized heights, and exports the same period package contract plus tile/seam QC.
+3. Compare Two Periods: use the previous/current completed packages. GLOBAL packages remain compatible subject to existing checks. LARGE requires matching engine revision, spatial/scientific parameters, terrain mode and R/package versions. GLOBAL vs LARGE is intentionally blocked; reprocess both periods if migrating. Do not mix engines just because AUTO selected them.
 
-## What changed in v0.8.3
-RAM estimates are informational only; the previous 70% RAM budget no longer stops registration or period processing. The signed 32-bit point-count limit, input checks and scientific algorithms remain unchanged. Completed compatible v0.8.2 period packages can be reused; interrupted checkpoints still require the original application version. The workflow includes the previously recommended SHA-256 checkout fix.
+## Starting settings for large datasets
+LARGE; tile 50 m; halo 20 m; buffered window cap 10,000,000 points; stream batch 500,000 points; DTM 0.5 m; seam P95 tolerance 0.10 m (example technical tolerance, not scientific validation). Optional nCHM off if not needed. No RAM estimate stops a run. The actual count cap limits each local load and refuses oversized windows before allocating; change tile size or cap only after reviewing memory and validation. Keep parameters fixed between periods.
 
-## Inherited precision and stability features
-Global CSF, TIN/external DTM, normalization and P95 are retained. New: header-only point-count and RAM preflight, stricter geometry/ID and parameter checks, zero-support fix, no silent SOR failure, explicit terrain bias/raw RMSE/coverage, optional normalization and TREE_ID-batch recovery, durable console log, English UI and reports. The original v0.8.1 metrics remain readable when compatible. New manifests use `LIDR_MONITORING_PERIOD`; older applications may not recognize them. The legacy internal schema identifier is accepted solely for importing earlier packages.
+Disk requirements are significant. Raw tiles preserve the input point records in uncompressed LAS; exact metric intermediates require approximately 24 bytes per retained point plus serialization overhead. For 3 billion points, raw records and exact XYZ alone can exceed 130–180 GB decimal depending on input format, before optional normalized tiles, raster files and free-space headroom. Use a spacious SSD. Failed scratch folders may remain for investigation; LARGE resume is not implemented. GLOBAL checkpoint/resume is unchanged and applies only to completed normalization checkpoints of the exact app version.
 
-## Local developer build
-On a Windows x64 developer machine, install Node.js and R with required packages (or use the workflow). `npm install`, `npm test`, `npm run verify`, then `npm run dist`. To bundle R, follow the workflow's copy/install steps. Runtime dependencies: R, lidR, sf, terra, dplyr, jsonlite, RCSF. The normal build uses `--publish never`.
+See [English Quick Start](docs/QUICK_START.md), [Scientific Notes](docs/SCIENTIFIC_NOTES.md), [Architecture](docs/ARCHITECTURE.md), [Test Plan](docs/TEST_PLAN.md), [Build Status](docs/BUILD_STATUS.md). The in-app original tutorial is a historical GLOBAL reference, not the new disk-backed procedure.
 
-## Limitations
-This release loads the whole point cloud globally. It rejects header counts above 2,147,483,647; much smaller data may exceed RAM. The preflight estimate is informational and does not block processing; actual out-of-memory errors can still terminate a run. Absolute height accuracy requires independent field/reference validation. No Windows EXE is supplied in the source ZIP; CI must pass before use. See build status for actual local checks.
+## Status
+Build-ready source candidate; no Windows EXE or end-to-end R/LAZ tests executed locally. Header tests do not prove real processing of three billion points. Scientific equivalence and absolute accuracy require validation before production.

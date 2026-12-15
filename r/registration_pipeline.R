@@ -2,6 +2,7 @@ options(warn = 1)
 source(file.path(dirname(sub('^--file=','',grep('^--file=',commandArgs(),value=TRUE)[1])),'safety_helpers.R'),local=TRUE)
 
 suppressPackageStartupMessages({library(jsonlite); library(lidR); library(sf); library(dplyr)})
+source(file.path(dirname(sub('^--file=','',grep('^--file=',commandArgs(),value=TRUE)[1])),'large_common.R'),local=TRUE)
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) < 2) stop('Usage: Rscript registration_pipeline.R <validate|run> <config.json>')
 mode <- args[[1]]; cfg <- jsonlite::fromJSON(args[[2]], simplifyVector = FALSE)
@@ -80,7 +81,7 @@ validate_config <- function(deep=TRUE) {
   if(!file_ok(target)||!grepl('\\.(las|laz)$',target,ignore.case=TRUE))stop_run('Target point cloud must be valid LAS/LAZ.')
   if(!file_ok(master)||!grepl('\\.(las|laz)$',master,ignore.case=TRUE))stop_run('Master point cloud must be valid LAS/LAZ.')
   for(x in c(tc,mc))if(!file_ok(x)||!grepl('\\.(csv|shp|gpkg|geojson|json)$',x,ignore.case=TRUE))stop_run('Control points must be valid CSV/SHP/GPKG/GeoJSON.')
-  read_header_count(target); read_header_count(master,enforce_limit=FALSE); if(normalizePath(target)==normalizePath(master))stop_run('Target and master must be different files.');
+  read_header_count(target,FALSE); read_header_count(master,enforce_limit=FALSE); if(normalizePath(target)==normalizePath(master))stop_run('Target and master must be different files.');
   if(!nzchar(out))stop_run('Registration output folder is required.')
   if(period_clean(p$target_period_code)==period_clean(p$master_period_code))stop_run('Target and master period codes must differ.')
   model<-toupper(as_chr(p$transform_model,'TRANSLATION_3D'));if(!(model%in%c('TRANSLATION_3D','RIGID_3D','SIMILARITY_3D')))stop_run('Invalid transformation model.')
@@ -94,8 +95,7 @@ validate_config <- function(deep=TRUE) {
     j<-inner_join(a$data,b$data,by='id',suffix=c('_src','_dst')); min_n<-if(model=='TRANSLATION_3D')1 else 3
     if(nrow(j)<min_n)stop_run(paste('Matched control pairs:',nrow(j),'; minimum',min_n,'for',model))
     if(!is.na(a$crs)&&!is.na(b$crs)&&!isTRUE(a$crs==b$crs))stop_run('Target and master control CRS must match. Automatic reprojection is not performed.')
-    h1<-tryCatch(readLASheader(target),error=function(e)NULL); h2<-tryCatch(readLASheader(master),error=function(e)NULL)
-    if(is.null(h1)||is.null(h2))stop_run('Cannot read target or master LAS header.');c1<-st_crs(h1);c2<-st_crs(h2);require_metric_crs(c1,'Target CRS');require_metric_crs(c2,'Master CRS');if(!isTRUE(c1==c2))stop_run('Target and master CRS must match.');if(!is.na(a$crs)&&!isTRUE(a$crs==c1))stop_run('Target controls CRS mismatch.');if(!is.na(b$crs)&&!isTRUE(b$crs==c2))stop_run('Master controls CRS mismatch.')
+    c1<-inspect_stream(target)$crs;c2<-inspect_stream(master)$crs;require_metric_crs(c1,'Target CRS');require_metric_crs(c2,'Master CRS');if(!isTRUE(c1==c2))stop_run('Target and master CRS must match.');if(!is.na(a$crs)&&!isTRUE(a$crs==c1))stop_run('Target controls CRS mismatch.');if(!is.na(b$crs)&&!isTRUE(b$crs==c2))stop_run('Master controls CRS mismatch.')
     fit_transform(as.matrix(j[,c('X_src','Y_src','Z_src')]),as.matrix(j[,c('X_dst','Y_dst','Z_dst')]),model)
   }
   invisible(TRUE)
@@ -126,15 +126,14 @@ run_pipeline <- function(){
   if(nrow(pair)>=min_fit+1){for(k in seq_len(nrow(pair))){idx<-setdiff(seq_len(nrow(pair)),k); loo[k]<-tryCatch({f<-fit_transform(src[idx,,drop=FALSE],dst[idx,,drop=FALSE],model); pr<-apply_xyz(src[k,,drop=FALSE],f);sqrt(sum((pr-dst[k,,drop=FALSE])^2))},error=function(e)NA_real_)}}
   loo_rmse<-if(any(is.finite(loo)))sqrt(mean(loo[is.finite(loo)]^2))else NA_real_; if(is.finite(loo_rmse))write_log('INFO',sprintf('Leave-one-out RMSE: %.4f m',loo_rmse))else write_log('WARNING','Leave-one-out RMSE unavailable (insufficient or unstable controls).')
   gate<-as_num(p$max_rmse_gate_m,0); if(gate>0&&(!all(is.finite(loo))||!is.finite(loo_rmse)))stop_run('A positive RMSE gate requires valid leave-one-out residuals for every control.');gate_metric<-loo_rmse; if(gate>0&&is.finite(gate_metric)&&gate_metric>gate)stop_run(sprintf('Registration QC failed: RMSE %.4f m exceeds gate %.4f m. Registered LAS was not created.',gate_metric,gate))
-  set_stage('load','Load target LAS/LAZ',48); target_path<-as_chr(i$target_point_cloud); master_path<-as_chr(i$master_point_cloud); las<-readLAS(target_path); if(is.null(las)||npoints(las)==0)stop_run('Target point cloud is empty or unreadable.'); write_log('INFO',paste('Target points:',format(npoints(las),big.mark=',')))
-  hmaster<-tryCatch(readLASheader(master_path),error=function(e)NULL); if(!is.null(hmaster)){ct<-st_crs(las);cm<-st_crs(hmaster);if(!is.na(ct)&&!is.na(cm)&&!identical(ct$wkt,cm$wkt))stop_run('Target and master LAS CRS differ.')}
-  set_stage('transform','Apply transform to target point cloud',58); chunk<-as.integer(as_num(p$las_chunk_size,1000000)); n<-npoints(las); starts<-seq.int(1L,n,by=chunk); A<-fit$scale*fit$R; tr<-fit$translation
-  for(ci in seq_along(starts)){s<-starts[ci];e<-min(n,as.numeric(s)+chunk-1);ix<-s:e;x<-las@data$X[ix];y<-las@data$Y[ix];z<-las@data$Z[ix];las@data$X[ix]<-A[1,1]*x+A[1,2]*y+A[1,3]*z+tr[1];las@data$Y[ix]<-A[2,1]*x+A[2,2]*y+A[2,3]*z+tr[2];las@data$Z[ix]<-A[3,1]*x+A[3,2]*y+A[3,3]*z+tr[3];if(ci==1||ci==length(starts)||ci%%5==0)write_log('INFO',sprintf('Transform chunk %d/%d (%d-%d points)',ci,length(starts),s,e));emit('progress',stage='transform',label=sprintf('Transform LAS chunk %d/%d',ci,length(starts)),progress=58+round(24*ci/length(starts)))}
-  set_stage('las_qc','Quantize & update LAS header',83); las_quantize(las,by_reference=TRUE); las<-las_update(las); if(!is.null(hmaster)&&!is.na(st_crs(hmaster))) st_crs(las)<-st_crs(hmaster)
-  set_stage('export','Export registered LAS & QC report',90); out_laz<-file.path(run_dir,paste0('registered_',TARGET,'_to_',MASTER,'.laz'));writeLAS(las,out_laz)
+  set_stage('load','Inspect target and master LAS headers',48); target_path<-as_chr(i$target_point_cloud);master_path<-as_chr(i$master_point_cloud); target_n<-read_header_count(target_path,FALSE)
+  set_stage('transform','Stream registered LAS/LAZ',58);out_laz<-file.path(run_dir,paste0('registered_',TARGET,'_to_',MASTER,'.laz'))
+  spec<-file.path(run_dir,'stream_transform.json');jsonlite::write_json(list(A=unname(fit$scale*fit$R),translation=as.numeric(fit$translation)),spec,auto_unbox=TRUE,digits=NA)
+  batch<-min(2000000,max(10000,as_num(p$las_chunk_size,500000)));stream_call(c('transform',target_path,master_path,out_laz,spec,'--batch',batch));if(read_header_count(out_laz,FALSE)!=target_n)stop_run('Registered point count mismatch.')
+  set_stage('export','Export registration QC report',90)
   residuals<-data.frame(id=pair$id,before_dx=before_res[,1],before_dy=before_res[,2],before_dz=before_res[,3],before_m=before_d,after_dx=after_res[,1],after_dy=after_res[,2],after_dz=after_res[,3],after_m=after_d,loo_m=loo,stringsAsFactors=FALSE);res_csv<-file.path(run_dir,'registration_control_residuals.csv');write.csv(residuals,res_csv,row.names=FALSE)
   mat_csv<-file.path(run_dir,'registration_transform_matrix.csv');write.csv(fit$matrix,mat_csv,row.names=FALSE)
-  summary<-list(task='registration',publisher='Fawaid Corp.',app_version=as_chr(cfg$app$version,'0.8.3'),run_dir=run_dir,target_period_code=TARGET,master_period_code=MASTER,transform_model=model,matched_controls=nrow(pair),rmse_before_m=rmse_before,rmse_after_m=rmse_after,loo_rmse_m=loo_rmse,scale=fit$scale,translation_m=as.list(setNames(fit$translation,c('X','Y','Z'))),rotation_deg=as.list(setNames(as.numeric(ang),c('X','Y','Z'))),rmse_gate_m=if(gate>0)gate else NA_real_,registered_las=out_laz,master_reference=master_path,control_residual_csv=res_csv,transform_matrix_csv=mat_csv,preview=head(residuals[,c('id','before_m','after_m','loo_m')],25))
+  summary<-list(task='registration',publisher='Fawaid Corp.',app_version=as_chr(cfg$app$version,'0.8.4'),run_dir=run_dir,target_period_code=TARGET,master_period_code=MASTER,transform_model=model,matched_controls=nrow(pair),rmse_before_m=rmse_before,rmse_after_m=rmse_after,loo_rmse_m=loo_rmse,scale=fit$scale,translation_m=as.list(setNames(fit$translation,c('X','Y','Z'))),rotation_deg=as.list(setNames(as.numeric(ang),c('X','Y','Z'))),rmse_gate_m=if(gate>0)gate else NA_real_,registered_las=out_laz,master_reference=master_path,control_residual_csv=res_csv,transform_matrix_csv=mat_csv,preview=head(residuals[,c('id','before_m','after_m','loo_m')],25))
   summary_path<-file.path(run_dir,'registration_summary.json');jsonlite::write_json(summary,summary_path,pretty=TRUE,auto_unbox=TRUE,na='null')
   manifest<-list(schema_version='1.0',task='registration',target_period_code=TARGET,master_period_code=MASTER,transform_model=model,target_input=normalizePath(target_path,winslash='/',mustWork=FALSE),master_reference=normalizePath(master_path,winslash='/',mustWork=FALSE),registered_las=normalizePath(out_laz,winslash='/',mustWork=FALSE),matched_controls=nrow(pair),rmse_after_m=rmse_after,loo_rmse_m=loo_rmse,scale=fit$scale,translation_m=summary$translation_m,rotation_deg=summary$rotation_deg,created_at=format(Sys.time(),'%Y-%m-%dT%H:%M:%S%z'))
   manifest_path<-file.path(run_dir,'registration_manifest.json');jsonlite::write_json(manifest,manifest_path,pretty=TRUE,auto_unbox=TRUE,na='null')

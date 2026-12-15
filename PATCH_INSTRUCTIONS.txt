@@ -1,0 +1,1 @@
+Update from v0.8.3 RAM Non-Blocking only. Extract into the repository root, overwrite changed files (including hidden .github). No deletions required. Commit and start a new Build Windows EXE workflow with bundle_r=true. Read docs/QUICK_START.md before processing.

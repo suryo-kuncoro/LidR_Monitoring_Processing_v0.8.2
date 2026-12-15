@@ -131,6 +131,15 @@ function basicPeriodValidation(config) {
   if (!Number.isInteger(minGround) || minGround < 20) errors.push('Minimum ground hold-out must be at least 20.');
   const maxGround = Number(p.holdout_max_ground || 0);
   if (!Number.isFinite(maxGround) || maxGround < 0) errors.push('Maximum ground hold-out must be zero or positive.');
+  if(p.processing_mode&&!['LARGE','GLOBAL','AUTO'].includes(p.processing_mode))errors.push('Invalid processing engine.');
+  if(['LARGE','AUTO'].includes(p.processing_mode)){
+    const tile=Number(p.spatial_tile_m),halo=Number(p.spatial_halo_m);
+    if(!Number.isInteger(tile)||tile<=0||!Number.isFinite(halo)||halo<Number(p.buffer_radius_m)||halo>=tile)errors.push('Tile must be an integer; tree radius <= halo < tile.');
+    for(const k of ['max_window_points','standard_max_points'])if(!Number.isInteger(Number(p[k]))||Number(p[k])<1000||Number(p[k])>100000000)errors.push(`${k} must be 1,000–100,000,000.`);
+    if(!Number.isInteger(Number(p.stream_batch_points))||Number(p.stream_batch_points)<1||Number(p.stream_batch_points)>2000000)errors.push('Streaming batch must be 1–2,000,000.');
+    if(!positiveNumber(p.seam_tolerance_m))errors.push('Seam tolerance must be positive.');
+    if(p.processing_mode==='LARGE'&&p.save_checkpoint)errors.push('Checkpoint is GLOBAL only. Uncheck checkpoint for LARGE.');
+  }
   const epsg = Number(p.fallback_epsg || 0);
   if (epsg && (!Number.isInteger(epsg) || epsg <= 0)) errors.push('Fallback EPSG must be a positive integer.');
   return errors;
@@ -165,7 +174,7 @@ function basicRegistrationValidation(config) {
 function validationForTask(config, task) {
   const errors=task==='registration'?basicRegistrationValidation(config):task==='period'?basicPeriodValidation(config):basicCompareValidation(config);
   if (!errors.length && task!=='compare') {
-    try { assess(task==='period'?config.inputs.point_cloud:config.inputs.target_point_cloud,config.parameters,os.freemem(),task); }
+    try { const m=assess(task==='period'?config.inputs.point_cloud:config.inputs.target_point_cloud,config.parameters,os.freemem(),task);if(m.engine!=='GLOBAL'&&!fileExists(getResourcePath('vendor','stream','las_stream.exe')))throw new Error('Bundled LAS streaming helper missing. Build via GitHub Actions.');if(m.engine==='LARGE'&&config.parameters.save_checkpoint)throw new Error('Checkpoint is GLOBAL only.'); }
     catch(e){errors.push(e.message);}
   }
   return errors;
@@ -251,7 +260,7 @@ function runRProcess({ rscriptPath, scriptName, args = [], modeName }) {
     if (typeof resolvedScript !== 'string') return reject(new Error(`Backend script not found. Searched: ${resolvedScript.candidates.join(' | ')}`));
     const child = spawn(rscriptPath, [resolvedScript, ...args], {
       windowsHide: true, shell: false,
-      env: { ...process.env, LIDR_AVAILABLE_RAM_BYTES:String(os.freemem()), R_DEFAULT_PACKAGES: process.env.R_DEFAULT_PACKAGES || 'datasets,utils,grDevices,graphics,stats,methods' }
+      env: { ...process.env, LIDR_AVAILABLE_RAM_BYTES:String(os.freemem()), LIDR_STREAM_EXE:getResourcePath('vendor','stream','las_stream.exe'), R_DEFAULT_PACKAGES: process.env.R_DEFAULT_PACKAGES || 'datasets,utils,grDevices,graphics,stats,methods' }
     });
     const startedAt = Date.now(); let lastOutputAt = startedAt; let lastStructuredError = ''; const rawStderr = [];
     const cfgFile=args[1]; const runFolder=args[0]==='run'||args[0]==='resume'?path.dirname(cfgFile):null;
@@ -348,7 +357,7 @@ async function startTask(payload, task) {
   const rscriptPath = getRscriptPath(payload?.rscriptPath); if (!rscriptPath) return { ok:false, errors:['Rscript.exe not found.'] };
   writeSettings({ ...readSettings(), rscriptPath, [`last${task[0].toUpperCase()+task.slice(1)}Config`]:config });
   const run = createTaskRunConfig(config, task);
-  if(task!=='compare'){const mem=assess(task==='period'?config.inputs.point_cloud:config.inputs.target_point_cloud,config.parameters,os.freemem(),task);emitToRenderer({type:'log',level:'info',message:`Preflight: ${mem.points.toLocaleString('en-US')} points; estimated ${(mem.estimated_bytes/1024**3).toFixed(2)} GiB; available ${(mem.available_bytes/1024**3).toFixed(2)} GiB (informational only; RAM estimate does not block processing).`});}
+  if(task!=='compare'){const mem=assess(task==='period'?config.inputs.point_cloud:config.inputs.target_point_cloud,config.parameters,os.freemem(),task);emitToRenderer({type:'log',level:'info',message:`Preflight: ${mem.points.toLocaleString('en-US')} points; engine ${mem.engine}; global reference estimate ${(mem.estimated_bytes/1024**3).toFixed(2)} GiB; available ${(mem.available_bytes/1024**3).toFixed(2)} GiB (informational only; RAM estimate does not block processing).`});}
   emitToRenderer({ type:'run-created', task, runDir:run.runDir, configPath:run.configPath });
   runRProcess({ rscriptPath, scriptName:scriptForTask(task), args:['run', run.configPath], modeName:task })
     .catch((error) => emitToRenderer({ type:'fatal', task, message:error.message, runDir:run.runDir }));
@@ -364,6 +373,7 @@ ipcMain.handle('period:resume', async (_event,payload)=>{
     if(activeProcess)throw new Error('A process is already running.');
     const folder=path.resolve(payload.folder||''); const configPath=path.join(folder,'run_config.json');
     const config=JSON.parse(fs.readFileSync(configPath,'utf8'));
+    if(config.parameters?.processing_mode==='LARGE')throw new Error('Disk-backed resume is not supported; start a new run.');
     if(config.task!=='period'||config.app?.version!==app.getVersion()||path.resolve(config.app?.run_dir||'')!==folder)throw new Error('Select an incomplete period run from this exact application version.');
     if(fs.existsSync(path.join(folder,'period_manifest.json')))throw new Error('This run already has a period manifest. Start a new run instead.');
     if(!fs.existsSync(path.join(folder,'checkpoint','normalized.rds'))||!fs.existsSync(path.join(folder,'checkpoint','identity.rds')))throw new Error('No completed normalization checkpoint was found. Start a new run.');

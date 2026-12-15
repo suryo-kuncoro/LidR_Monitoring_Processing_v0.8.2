@@ -20,7 +20,11 @@ function readLasHeader(file) {
 }
 function assess(file, params={}, freeBytes=os.freemem(), task='period') {
   const h=readLasHeader(file);
-  if(h.points>MAX_POINTS) throw new Error(`Input contains ${h.points.toString()} points. Global engine supports at most ${MAX_POINTS} points; use smaller spatial datasets or the separately validated large-data engine.`);
+  if(h.points>BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Point count exceeds exact numeric range.');
+  const requested=String(params.processing_mode||'GLOBAL').toUpperCase();
+  if(task==='period'&&!['AUTO','GLOBAL','LARGE'].includes(requested))throw new Error('Invalid engine.');
+  const engine=task==='registration'?'STREAM':requested==='AUTO'?(h.points>MAX_POINTS||Number(h.points)>Number(params.standard_max_points||10000000)?'LARGE':'GLOBAL'):requested;
+  if(engine==='GLOBAL'&&h.points>MAX_POINTS) throw new Error(`Input contains ${h.points.toString()} points. Global engine supports at most ${MAX_POINTS} points; select LARGE for disk-backed processing.`);
   const n=Number(h.points); const w=h.xmax-h.xmin, height=h.ymax-h.ymin;
   const cells=r=> (Math.ceil(w/r)+2)*(Math.ceil(height/r)+2);
   let grids=0;
@@ -31,6 +35,6 @@ function assess(file, params={}, freeBytes=os.freemem(), task='period') {
   const estimated=n*Math.max(256,h.recordLength*8)+grids*32+512*1024**2;
   const budget=freeBytes*0.70;
   // Resource estimates are informational only. Never reject a valid header on estimated RAM.
-  return {points:n, estimated_bytes:estimated, available_bytes:freeBytes, budget_bytes:budget};
+  return {points:n, engine, estimated_bytes:estimated, available_bytes:freeBytes, budget_bytes:budget};
 }
 module.exports={readLasHeader,assess,MAX_POINTS};

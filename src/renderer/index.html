@@ -7,7 +7,7 @@
 <body>
 <div class="app-shell">
   <aside class="sidebar">
-    <div class="brand"><div class="brand-kicker">Fawaid Corp. · v0.8.3</div><h1>LidR Monitoring &amp; Processing</h1><p>Register · Process · Compare</p></div>
+    <div class="brand"><div class="brand-kicker">Fawaid Corp. · v0.8.4</div><h1>LidR Monitoring &amp; Processing</h1><p>Register · Process · Compare</p></div>
     <nav>
       <button class="nav-btn active" data-page="overview-page"><span>01</span>Workflow</button>
       <button class="nav-btn" data-page="registration-page"><span>02</span>Master Alignment</button>
@@ -24,7 +24,7 @@
     <div id="alert-area"></div>
 
     <section class="page active" id="overview-page">
-      <div class="hero-panel"><span class="tag">ARCHITECTURE v0.8.3</span><h3>Register only when necessary. Period processing remains independent.</h3><p>If a period has reliable PPK/GCP, <b>skip Master Alignment</b> and proceed directly to Process One Period. If QC indicates positional inconsistency, align the target to the full PPK/GCP master first, then use the registered LAS for period processing.</p>
+      <div class="hero-panel"><span class="tag">ARCHITECTURE v0.8.4</span><h3>Register only when necessary. Period processing remains independent.</h3><p>If a period has reliable PPK/GCP, <b>skip Master Alignment</b> and proceed directly to Process One Period. If QC indicates positional inconsistency, align the target to the full PPK/GCP master first, then use the registered LAS for period processing.</p>
         <div class="flow three-flow"><div class="optional-step"><b>① MASTER ALIGNMENT</b><small>Optional · only for periods requiring realignment</small></div><div class="arrow">→</div><div><b>② PROCESS ONE PERIOD</b><small>Required · terrain → normalize → P95 → period package</small></div><div class="arrow">→</div><div><b>③ COMPARE TWO PACKAGES</b><small>Monitoring · P(t−1) + P(t) → RECHECK / NO_RECHECK</small></div></div>
       </div>
       <div class="grid two">
@@ -73,7 +73,12 @@
           <label class="check"><input type="checkbox" id="xy-alignment-confirmed"> I have verified that the point cloud and TREE_ID share the correct XY reference frame.</label>
           <label>Period package output folder</label><div class="file-row"><input id="period-output-root"><button class="ghost" data-picker="period-output-root">Browse</button></div>
         </div>
-        <div class="panel"><h3>Terrain & normalization</h3>
+        <div class="panel"><h3>Processing engine</h3>
+          <label>Engine</label><select id="processing-mode"><option value="LARGE" selected>LARGE — Disk-backed (recommended for large clouds)</option><option value="GLOBAL">GLOBAL — Original in-memory</option><option value="AUTO">AUTO — Count-based routing</option></select>
+          <div class="form-grid three"><div><label>Core tile (m)</label><input id="spatial-tile" type="number" min="1" value="50"></div><div><label>Halo (m)</label><input id="spatial-halo" type="number" min="1" value="20"></div><div><label>Buffered window cap (points)</label><input id="max-window-points" type="number" min="1000" value="10000000"></div></div>
+          <div class="form-grid three"><div><label>AUTO global point limit</label><input id="standard-max-points" type="number" min="1000" value="10000000"></div><div><label>Streaming batch points</label><input id="stream-batch-points" type="number" min="1" value="500000"></div><div><label>DTM seam P95 tolerance (m)</label><input id="seam-tolerance" type="number" min="0.001" step="0.01" value="0.10"></div></div>
+          <p class="muted">Use identical engine, tile, halo and scientific settings for both periods. No downsampling. The window cap bounds local allocation, not total points or estimated RAM. Seam tolerance is a user-selected technical QC limit, not an agronomic standard. GLOBAL checkpoint/resume only.</p>
+          <h3>Terrain & normalization</h3>
           <label>Terrain mode</label><select id="terrain-mode"><option value="CSF_TIN">CSF → TIN</option><option value="EXTERNAL_DTM">External DTM</option></select>
           <div id="external-dtm-card" class="hidden"><label>External DTM GeoTIFF</label><div class="file-row"><input id="external-dtm"><button class="ghost" data-picker="external-dtm">Browse</button></div></div>
           <div class="form-grid three"><div><label>CSF cloth</label><input id="csf-cloth-resolution" type="number" step="0.1" value="0.5"></div><div><label>Class threshold</label><input id="csf-class-threshold" type="number" step="0.05" value="0.3"></div><div><label>Rigidness</label><select id="csf-rigidness"><option>1</option><option selected>2</option><option>3</option></select></div></div>
@@ -88,9 +93,9 @@
           <div class="form-grid"><div><label>Buffer radius (m)</label><input id="buffer-radius" type="number" step="0.1" value="2.0"></div><div><label>Min vegetation height (m)</label><input id="min-veg-h" type="number" step="0.05" value="0.30"></div></div>
           <p class="muted">Primary estimator: <b>P95 normalized point cloud</b>. P99 and Top10/20/30 are retained as diagnostics.</p>
         </div>
-        <div class="panel"><h3>Output</h3><div class="checks stack"><label class="check"><input id="save-normalized-laz" type="checkbox" checked> Save normalized LAZ</label><label class="check"><input id="create-nchm" type="checkbox" checked> Create nCHM for visual QC</label><label class="check"><input id="create-qc-plots" type="checkbox" checked> Create QC plots</label></div><label>nCHM resolution (m)</label><input id="chm-resolution" type="number" step="0.05" value="0.10"><div class="note"><b>Period Package</b><br>Contains metrics CSV/SHP, terrain QC, JSON manifest and optional outputs. Use this folder in Compare 2 Periods.</div></div>
+        <div class="panel"><h3>Output</h3><div class="checks stack"><label class="check"><input id="save-normalized-laz" type="checkbox" checked> Save normalized LAZ (tiles in LARGE)</label><label class="check"><input id="create-nchm" type="checkbox" checked> Create nCHM for visual QC</label><label class="check"><input id="create-qc-plots" type="checkbox" checked> Create QC plots</label></div><label>nCHM resolution (m)</label><input id="chm-resolution" type="number" step="0.05" value="0.10"><div class="note"><b>Period Package</b><br>Contains metrics CSV/SHP, terrain QC, JSON manifest and optional outputs. Use this folder in Compare 2 Periods.</div></div>
       </div>
-      <div class="panel"><h3>Recovery checkpoint (optional)</h3><label class="check"><input id="save-checkpoint" type="checkbox"> Save lossless normalized checkpoint and completed TREE_ID batches</label><p class="muted">Uses additional disk space and input hashing time. Resume an interrupted run from its original folder; no change to scientific parameters.</p><button class="ghost" id="resume-period-btn">Resume Interrupted Period</button></div><div class="action-bar"><button class="ghost" id="validate-period-btn">Validate Period</button><button class="primary" id="run-period-btn">Process Period</button></div>
+      <div class="panel"><h3>Recovery checkpoint (optional)</h3><label class="check"><input id="save-checkpoint" type="checkbox"> GLOBAL only: Save lossless normalized checkpoint and completed TREE_ID batches</label><p class="muted">Uses additional disk space and input hashing time. Resume an interrupted run from its original folder; no change to scientific parameters.</p><button class="ghost" id="resume-period-btn">Resume Interrupted Period</button></div><div class="action-bar"><button class="ghost" id="validate-period-btn">Validate Period</button><button class="primary" id="run-period-btn">Process Period</button></div>
     </section>
 
     <section class="page" id="compare-page">

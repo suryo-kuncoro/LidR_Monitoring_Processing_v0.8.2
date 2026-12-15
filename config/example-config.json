@@ -56,7 +56,14 @@
       "create_qc_plots": true,
       "save_normalized_laz": true,
       "save_checkpoint": false,
-      "chm_resolution_m": 0.1
+      "chm_resolution_m": 0.1,
+      "processing_mode": "LARGE",
+      "spatial_tile_m": 50,
+      "spatial_halo_m": 20,
+      "max_window_points": 10000000,
+      "standard_max_points": 10000000,
+      "stream_batch_points": 500000,
+      "seam_tolerance_m": 0.1
     }
   },
   "compare": {

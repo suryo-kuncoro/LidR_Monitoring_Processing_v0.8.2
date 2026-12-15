@@ -1,7 +1,7 @@
 {
   "name": "lidr-monitoring-processing",
-  "version": "0.8.3",
-  "description": "Global point-cloud processing, optional master registration and rolling two-period monitoring.",
+  "version": "0.8.4",
+  "description": "Global and disk-backed full-density point cloud processing, optional streaming master alignment and rolling monitoring.",
   "main": "src/main.js",
   "author": {
     "name": "Fawaid Corp."
@@ -48,6 +48,13 @@
       {
         "from": "vendor/R",
         "to": "vendor/R",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "vendor/stream",
+        "to": "vendor/stream",
         "filter": [
           "**/*"
         ]

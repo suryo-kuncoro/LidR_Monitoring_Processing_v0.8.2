@@ -9,3 +9,8 @@ test('empty header rejected',t=>{assert.throws(()=>readLasHeader(fixture(t,0)),/
 test('truncated header rejected',t=>{const f=fixture(t,100);fs.truncateSync(f,100);assert.throws(()=>readLasHeader(f),/header/);});
 
 test('non-finite RAM estimate does not reject a valid header',t=>{const f=fixture(t,1000);assert.equal(assess(f,{dtm_resolution_m:1e-300},100).points,1000);});
+
+test('three billion point header routes to LARGE without RAM rejection',t=>{const f=fixture(t,3000000000n);const a=assess(f,{processing_mode:'LARGE'},1024);const b=assess(f,{processing_mode:'AUTO',standard_max_points:10000000},1024);assert.equal(a.points,3000000000);assert.equal(a.engine,'LARGE');assert.equal(b.engine,'LARGE');assert.throws(()=>assess(f,{processing_mode:'GLOBAL'},1e15),/global engine/i);});
+test('AUTO selects GLOBAL for small clouds deterministically',t=>{const f=fixture(t,5000000n);assert.equal(assess(f,{processing_mode:'AUTO',standard_max_points:10000000},1024).engine,'GLOBAL');});
+test('registration uses streaming even above signed 32-bit limit',t=>{const f=fixture(t,3000000000n);assert.equal(assess(f,{},1024,'registration').engine,'STREAM');});
+test('count above exact numeric range is rejected rather than rounded',t=>{assert.throws(()=>assess(fixture(t,9007199254740993n),{processing_mode:'LARGE'},1e15),/exact numeric range/i);});
