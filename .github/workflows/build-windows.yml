@@ -22,6 +22,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+      - name: Build and test bundled streaming helper
+        shell: pwsh
+        run: |
+          python -m pip install -r stream/requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m PyInstaller --noconfirm --clean --onedir --name las_stream --collect-all lazrs --collect-all laspy --collect-all pyproj --distpath stream-build stream/las_stream.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path vendor/stream -Force | Out-Null
+          Copy-Item stream-build/las_stream/* vendor/stream -Recurse -Force
+          python tests/test_stream.py vendor/stream/las_stream.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: r-lib/actions/setup-r@v2
         with:
           r-version: "4.5.3"
@@ -45,7 +60,10 @@ jobs:
         run: |
           $env:R_LIBS_USER = ""
           $env:R_LIBS_SITE = ""
+          $env:LIDR_STREAM_EXE = (Resolve-Path vendor/stream/las_stream.exe).Path
           & "vendor/R/bin/Rscript.exe" --vanilla tests/regression.R
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "vendor/R/bin/Rscript.exe" --vanilla tests/test_period.R
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Remove bundled runtime for system-R build
         if: ${{ env.BUNDLE_R == 'false' }}
@@ -59,7 +77,9 @@ jobs:
       - name: Verify project and run tests
         run: |
           npm run verify
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build Windows portable and installer
         run: npm run dist
       - name: Verify packaged backend and runtime
