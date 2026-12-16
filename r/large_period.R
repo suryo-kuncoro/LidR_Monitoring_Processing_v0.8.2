@@ -33,8 +33,15 @@ large_period <- function(PERIOD,idf,peer_field,tm,buffer_m,min_veg,dtm_res,train
   dtm_tiles<-file.path(scratch,'dtm'); chm_tiles<-file.path(scratch,'chm'); dir.create(dtm_tiles); dir.create(chm_tiles)
   set_stage('load','Stream LAS/LAZ into disk tiles',5); write_log('INFO',sprintf('LARGE mode | header %.0f points | tile %.0f m | halo %.1f m | cap %.0f points',input_n,tile,halo,cap))
   write_log('INFO','Raw LAS tiles are uncompressed. Ensure adequate disk space for raw, exact metric intermediates and output. No downsampling.')
-  stream_call(c('split',inputs$point_cloud,raw_dir,'--tile',stream_count_arg(tile),'--batch',stream_count_arg(lp$batch),'--limit',stream_count_arg(cap)))
-  ix<-read.csv(file.path(raw_dir,'tiles.csv'),colClasses=c('numeric','numeric','numeric','character'),stringsAsFactors=FALSE)
+  reuse <- cfg$raw_reuse_from %||% ''
+  if(nzchar(reuse)) {
+    write_log('INFO','Reusing operator-confirmed completed raw split; legacy source has no content hash.')
+    old_split<-large_reuse_index(reuse,cfg,tile,input_n);raw_dir<-old_split$raw;ix<-old_split$index
+    write_log('INFO',sprintf('Reused raw split: %.0f points across %d tiles.',input_n,nrow(ix)))
+  } else {
+    stream_call(c('split',inputs$point_cloud,raw_dir,'--tile',stream_count_arg(tile),'--batch',stream_count_arg(lp$batch),'--limit',stream_count_arg(cap)))
+    ix<-read.csv(file.path(raw_dir,'tiles.csv'),colClasses=c('numeric','numeric','numeric','character'),stringsAsFactors=FALSE)
+  }
   if(!nrow(ix)||sum(ix$n)!=input_n||anyDuplicated(paste(ix$ix,ix$iy)))stop_run('Invalid raw tile manifest.')
   ix$path<-file.path(raw_dir,ix$file); ix$key<-paste(ix$ix,ix$iy,sep=':'); if(!all(file.exists(ix$path)))stop_run('Raw tile missing.')
   lookup<-setNames(seq_len(nrow(ix)),ix$key)
@@ -47,7 +54,7 @@ large_period <- function(PERIOD,idf,peer_field,tm,buffer_m,min_veg,dtm_res,train
     f<-sprintf('-inside %.10f %.10f %.10f %.10f',x0-margin-1e-7,y0-margin-1e-7,x1+margin+1e-7,y1+margin+1e-7)
     las<-readLAS(paths,select='xyzc',filter=f); if(is.null(las)||npoints(las)==0)return(NULL)
     if(as.numeric(npoints(las))>cap)stop_run('Window exceeds cap.')
-    set_crs(las)
+    large_clean_las(set_crs(las))
   }
   core<-function(las,x0,y0,x1,y1)filter_poi(las,X>=x0 & X<x1 & Y>=y0 & Y<y1)
   template<-function(x0,y0,x1,y1,r)rast(xmin=x0,xmax=x1,ymin=y0,ymax=y1,resolution=r,crs=las_crs$wkt)
@@ -59,6 +66,7 @@ large_period <- function(PERIOD,idf,peer_field,tm,buffer_m,min_veg,dtm_res,train
   density_sum<-0; density_cells<-0; ground_count<-0; cleaned_count<-0; normalized_count<-0
   set_stage('ground','Buffered tile: QC / CSF / DTM / normalization',12)
   write_log('INFO','LARGE uses local SOR, CSF and TIN with halo; it is not equivalent to GLOBAL by assumption.')
+  write_log('INFO','HF3 working LAS: XYZ/Classification; consistent header; CSF uses all points (photogrammetric cloud).')
   for(j in seq_len(nrow(ix))) {
     x0<-ix$ix[j]*tile; y0<-ix$iy[j]*tile; x1<-x0+tile; y1<-y0+tile; label<-sprintf('Tile %d/%d [%s]',j,nrow(ix),ix$key[j]); ids<-neighbors(ix$ix[j],ix$iy[j]);
     write_log('INFO',paste(label,'read buffered LAS')); g<-read_window(ix$path[ids],x0,y0,x1,y1,halo); if(is.null(g)||count(core(g,x0,y0,x1,y1))!=ix$n[j])stop_run(label,': core count differs from manifest.')
@@ -68,7 +76,7 @@ large_period <- function(PERIOD,idf,peer_field,tm,buffer_m,min_veg,dtm_res,train
     gcore<-core(g,x0,y0,x1,y1); nc<-count(gcore); cleaned_count<-cleaned_count+nc
     if(nc==0){tile_stats[[j]]<-data.frame(tile=ix$key[j],input=ix$n[j],cleaned=0,ground=0,normalized=0,qc_n=0,qc_test=0);write_log('WARNING',paste(label,'core empty after QC'));rm(g,gcore);gc(FALSE);next}
     dens<-rasterize_density(gcore,res=1,pkg='terra'); ds<-as.numeric(terra::global(dens,'sum',na.rm=TRUE)[1,1]); dn<-as.numeric(terra::global(!is.na(dens),'sum',na.rm=TRUE)[1,1]); density_sum<-density_sum+ds; density_cells<-density_cells+dn
-    rm(gcore,dens);write_log('INFO',paste(label,'CSF ground'));g<-classify_ground(g,csf(cloth_resolution=as_num(p$csf_cloth_resolution,.5),class_threshold=as_num(p$csf_class_threshold,.3),rigidness=as_int(p$csf_rigidness,2L)))
+    rm(gcore,dens);write_log('INFO',paste(label,'CSF ground'));g<-classify_ground(g,csf(cloth_resolution=as_num(p$csf_cloth_resolution,.5),class_threshold=as_num(p$csf_class_threshold,.3),rigidness=as_int(p$csf_rigidness,2L)),last_returns=FALSE)
     gcore<-core(g,x0,y0,x1,y1); ng<-sum(gcore$Classification==2L,na.rm=TRUE);ground_count<-ground_count+ng
     # DTM layout spans full buffered window for edge context, anchored on grid at 0.
     if(tm=='CSF_TIN') {
@@ -92,10 +100,10 @@ large_period <- function(PERIOD,idf,peer_field,tm,buffer_m,min_veg,dtm_res,train
     qc_samples[[j]]<-residual[is.finite(residual)]; rm(g); gc(FALSE)
     # Fail explicitly on uncovered terrain; do not silently interpret missing coverage as canopy loss.
     write_log('INFO',paste(label,'normalization')); for(s in seq.int(1,nc,by=500000)){e<-min(nc,s+499999); zz<-terra::extract(dtm,cbind(gcore$X[s:e],gcore$Y[s:e]))[,1];if(any(!is.finite(zz)))stop_run(label,': DTM does not cover all core points. Review terrain and halo.')}
-    nlas<-normalize_height(gcore,dtm); if(count(nlas)!=nc)stop_run(label,': point count changed during normalization.'); nlas<-filter_poi(nlas,Z>=as_num(p$min_normalized_z_m,-.1)); nn<-count(nlas);normalized_count<-normalized_count+nn
+    nlas<-normalize_height(gcore,dtm,add_lasattribute=FALSE); write_log('INFO',paste(label,'normalization complete')); if(count(nlas)!=nc)stop_run(label,': point count changed during normalization.'); nlas<-filter_poi(nlas,Z>=as_num(p$min_normalized_z_m,-.1)); nn<-count(nlas);normalized_count<-normalized_count+nn
     if(nn>0){
-      exact<-file.path(exact_dir,paste0('tile_',j,'.rds'));saveRDS(data.frame(X=nlas$X,Y=nlas$Y,Z=nlas$Z),exact,compress=FALSE);exact_paths[j]<-exact
-      if(as_bool(p$save_normalized_laz,TRUE)){path<-file.path(norm_dir,paste0('tile_',ix$ix[j],'_',ix$iy[j],'.laz'));writeLAS(nlas,path);norm_paths[j]<-path}
+      write_log('INFO',paste(label,'save exact normalized metrics intermediate'));exact<-file.path(exact_dir,paste0('tile_',j,'.rds'));saveRDS(data.frame(X=nlas$X,Y=nlas$Y,Z=nlas$Z),exact,compress=FALSE);exact_paths[j]<-exact
+      if(as_bool(p$save_normalized_laz,TRUE)){path<-file.path(norm_dir,paste0('tile_',ix$ix[j],'_',ix$iy[j],'.laz'));write_log('INFO',paste(label,'write normalized LAZ with clean header')); export_las<-large_clean_las(nlas);writeLAS(export_las,path);rm(export_las);if(read_header_count(path,FALSE)!=nn)stop_run(label,': normalized LAZ count mismatch.');norm_paths[j]<-path}
       if(as_bool(p$create_nchm,TRUE)){chm<-rasterize_canopy(nlas,res=template(x0,y0,x1,y1,chm_res),algorithm=p2r(),pkg='terra');cp<-file.path(chm_tiles,paste0('chm_',j,'.tif'));writeRaster(chm,cp,overwrite=TRUE);chm_paths<-c(chm_paths,cp);rm(chm)}
     }
     tile_stats[[j]]<-data.frame(tile=ix$key[j],input=ix$n[j],cleaned=nc,ground=ng,normalized=nn,qc_n=length(qc_samples[[j]]),qc_test=ntest);write_log('INFO',paste(label,'complete: core',format(nc,big.mark=','),'normalized',format(nn,big.mark=',')));progress_event('ground',label,12+50*j/nrow(ix),label);rm(gcore,nlas,dtm);gc(FALSE)

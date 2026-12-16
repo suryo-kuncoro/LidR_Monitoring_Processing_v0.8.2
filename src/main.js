@@ -374,9 +374,20 @@ ipcMain.handle('period:resume', async (_event,payload)=>{
     const folder=path.resolve(payload.folder||''); const configPath=path.join(folder,'run_config.json');
     const config=JSON.parse(fs.readFileSync(configPath,'utf8'));
     const exportOnly=fs.existsSync(path.join(folder,'export_state.rds'));
-    if(!exportOnly&&config.parameters?.processing_mode==='LARGE')throw new Error('LARGE resume requires a completed export checkpoint.');
     if(config.task!=='period'||config.app?.version!==app.getVersion()||path.resolve(config.app?.run_dir||'')!==folder)throw new Error('Select an incomplete period run from this exact application version.');
     if(fs.existsSync(path.join(folder,'period_manifest.json')))throw new Error('This run already has a period manifest. Start a new run instead.');
+    const rawMarker=path.join(folder,'work_tiles','raw','tiles.csv');
+    if(!exportOnly&&fs.existsSync(rawMarker)){
+      const errors=validationForTask(config,'period');if(errors.length)throw new Error(errors.join('\n'));
+      const rscriptPath=getRscriptPath(payload.rscriptPath);if(!rscriptPath)throw new Error('Rscript.exe not found.');
+      const choice=await dialog.showMessageBox(mainWindow,{type:'warning',buttons:['Cancel','Reuse completed raw tiles'],defaultId:0,cancelId:0,title:'Reuse raw split',message:'Restart processing from the completed raw tile catalog?',detail:'Confirm the source LAS, original inputs, settings and raw tiles are unchanged. Legacy raw tiles have no source content hash. HF3 checks the manifest and each tile header, starts a NEW run folder, and preserves the failed folder. Ground processing restarts at tile 1. Additional free disk space is required.'});
+      if(choice.response!==1)throw new Error('Raw tile reuse cancelled.');
+      if(activeProcess)throw new Error('A process is already running.');
+      const run=createTaskRunConfig({...config,raw_reuse_from:folder},'period');
+      emitToRenderer({type:'run-created',task:'period',runDir:run.runDir,configPath:run.configPath});
+      runRProcess({rscriptPath,scriptName:'period_pipeline.R',args:['run',run.configPath],modeName:'period'}).catch(e=>emitToRenderer({type:'fatal',task:'period',message:e.message,runDir:run.runDir}));
+      return {ok:true,runDir:run.runDir};
+    }
     if(!exportOnly){
       if(!fs.existsSync(path.join(folder,'checkpoint','normalized.rds'))||!fs.existsSync(path.join(folder,'checkpoint','identity.rds')))throw new Error('No completed export or normalization checkpoint was found.');
       const errors=validationForTask(config,'period');if(errors.length)throw new Error(errors.join('\n'));

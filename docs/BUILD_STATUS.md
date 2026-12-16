@@ -3,3 +3,6 @@ The v0.8.4 source combines the supplied v0.8.3 and experimental v0.9.0 source, w
 
 ## HF1
 Streaming CLI integer serialization corrected. Local project verification, 12 Node tests, and standalone Python argparse reproduction passed. New R regression checks are included but not executed locally. See HOTFIX_STREAM_ARGS.md.
+
+
+HF3: Node tests and project checks run locally; new R/LAZ and raw reuse tests require CI. Windows EXE and real 1.848-billion-point processing remain unverified.

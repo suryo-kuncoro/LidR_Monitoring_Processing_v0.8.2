@@ -3,6 +3,8 @@
 
 Based on v0.8.3, with an additional bounded-memory, disk-backed engine derived from the experimental v0.9.0 source. It is a custom spatial tile catalog, not a direct call to lidR LAScatalog. Full input density is retained; configured duplicate/noise QC and the original normalized-Z/vegetation filters still apply. No downsampling or automatic DTM coarsening.
 
+**HF3:** Consistent working LAS metadata and reuse of a completed raw split. See [HF3 instructions](docs/HOTFIX_EXTRA_BYTES.md).
+
 **HF1:** Streaming CLI integer serialization fix. See [hotfix notes](docs/HOTFIX_STREAM_ARGS.md).
 
 ## Build Windows EXEs
@@ -23,7 +25,7 @@ Python is build-time only and the native helper is packaged. With bundled R, no 
 ## Starting settings for large datasets
 LARGE; tile 50 m; halo 20 m; buffered window cap 10,000,000 points; stream batch 500,000 points; DTM 0.5 m; seam P95 tolerance 0.10 m (example technical tolerance, not scientific validation). Optional nCHM off if not needed. No RAM estimate stops a run. The actual count cap limits each local load and refuses oversized windows before allocating; change tile size or cap only after reviewing memory and validation. Keep parameters fixed between periods.
 
-Disk requirements are significant. Raw tiles preserve the input point records in uncompressed LAS; exact metric intermediates require approximately 24 bytes per retained point plus serialization overhead. For 3 billion points, raw records and exact XYZ alone can exceed 130–180 GB decimal depending on input format, before optional normalized tiles, raster files and free-space headroom. Use a spacious SSD. Failed scratch folders may remain for investigation; LARGE resume is not implemented. GLOBAL checkpoint/resume is unchanged and applies only to completed normalization checkpoints of the exact app version.
+Disk requirements are significant. Raw tiles preserve the input point records in uncompressed LAS; exact metric intermediates require approximately 24 bytes per retained point plus serialization overhead. For 3 billion points, raw records and exact XYZ alone can exceed 130–180 GB decimal depending on input format, before optional normalized tiles, raster files and free-space headroom. Use a spacious SSD. Failed scratch folders may remain for investigation; LARGE can restart from an operator-confirmed completed raw split in a new run folder; tile-processing checkpoints are not implemented. GLOBAL checkpoint/resume is unchanged and applies only to completed normalization checkpoints of the exact app version.
 
 See [English Quick Start](docs/QUICK_START.md), [Scientific Notes](docs/SCIENTIFIC_NOTES.md), [Architecture](docs/ARCHITECTURE.md), [Test Plan](docs/TEST_PLAN.md), [Build Status](docs/BUILD_STATUS.md). The in-app original tutorial is a historical GLOBAL reference, not the new disk-backed procedure.
 

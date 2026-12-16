@@ -1,90 +1,4 @@
-HF2 local checks
-
-> lidr-monitoring-processing@0.8.4 test
-> node --test tests/*.test.js
-
-TAP version 13
-# Subtest: legacy unsigned count
-ok 1 - legacy unsigned count
-  ---
-  duration_ms: 3.123397
-  type: 'test'
-  ...
-# Subtest: uint64 header above 32-bit signed range rejected before load
-ok 2 - uint64 header above 32-bit signed range rejected before load
-  ---
-  duration_ms: 2.529173
-  type: 'test'
-  ...
-# Subtest: uint64 above uint32 range is read exactly
-ok 3 - uint64 above uint32 range is read exactly
-  ---
-  duration_ms: 1.221427
-  type: 'test'
-  ...
-# Subtest: boundary count passes header check regardless of RAM estimate
-ok 4 - boundary count passes header check regardless of RAM estimate
-  ---
-  duration_ms: 1.252133
-  type: 'test'
-  ...
-# Subtest: memory estimate is informational for both period and registration
-ok 5 - memory estimate is informational for both period and registration
-  ---
-  duration_ms: 1.305643
-  type: 'test'
-  ...
-# Subtest: empty header rejected
-ok 6 - empty header rejected
-  ---
-  duration_ms: 1.602921
-  type: 'test'
-  ...
-# Subtest: truncated header rejected
-ok 7 - truncated header rejected
-  ---
-  duration_ms: 0.996108
-  type: 'test'
-  ...
-# Subtest: non-finite RAM estimate does not reject a valid header
-ok 8 - non-finite RAM estimate does not reject a valid header
-  ---
-  duration_ms: 0.92422
-  type: 'test'
-  ...
-# Subtest: three billion point header routes to LARGE without RAM rejection
-ok 9 - three billion point header routes to LARGE without RAM rejection
-  ---
-  duration_ms: 1.632495
-  type: 'test'
-  ...
-# Subtest: AUTO selects GLOBAL for small clouds deterministically
-ok 10 - AUTO selects GLOBAL for small clouds deterministically
-  ---
-  duration_ms: 1.207085
-  type: 'test'
-  ...
-# Subtest: registration uses streaming even above signed 32-bit limit
-ok 11 - registration uses streaming even above signed 32-bit limit
-  ---
-  duration_ms: 0.669506
-  type: 'test'
-  ...
-# Subtest: count above exact numeric range is rejected rather than rounded
-ok 12 - count above exact numeric range is rejected rather than rounded
-  ---
-  duration_ms: 1.567227
-  type: 'test'
-  ...
-1..12
-# tests 12
-# suites 0
-# pass 12
-# fail 0
-# cancelled 0
-# skipped 0
-# todo 0
-# duration_ms 81.746171
+HF3 local checks (Rscript not installed)
 
 > lidr-monitoring-processing@0.8.4 verify
 > node scripts/verify_project.js
@@ -161,4 +75,90 @@ ASSERT OK: docs/QUICK_START.md -> Master Alignment
 ASSERT OK: src/las-preflight.js -> readBigUInt64LE
 ASSERT OK: r/period_pipeline.R -> normalized.rds
 ASSERT OK: r/compare_pipeline.R -> check_geometry
-NOT RUN: R parser/regression, GDAL write/readback, actual LAS/LAZ streaming, Windows EXE; must pass CI.
+
+> lidr-monitoring-processing@0.8.4 test
+> node --test tests/*.test.js
+
+TAP version 13
+# Subtest: legacy unsigned count
+ok 1 - legacy unsigned count
+  ---
+  duration_ms: 4.461797
+  type: 'test'
+  ...
+# Subtest: uint64 header above 32-bit signed range rejected before load
+ok 2 - uint64 header above 32-bit signed range rejected before load
+  ---
+  duration_ms: 3.297301
+  type: 'test'
+  ...
+# Subtest: uint64 above uint32 range is read exactly
+ok 3 - uint64 above uint32 range is read exactly
+  ---
+  duration_ms: 1.390821
+  type: 'test'
+  ...
+# Subtest: boundary count passes header check regardless of RAM estimate
+ok 4 - boundary count passes header check regardless of RAM estimate
+  ---
+  duration_ms: 1.889108
+  type: 'test'
+  ...
+# Subtest: memory estimate is informational for both period and registration
+ok 5 - memory estimate is informational for both period and registration
+  ---
+  duration_ms: 2.036561
+  type: 'test'
+  ...
+# Subtest: empty header rejected
+ok 6 - empty header rejected
+  ---
+  duration_ms: 1.741231
+  type: 'test'
+  ...
+# Subtest: truncated header rejected
+ok 7 - truncated header rejected
+  ---
+  duration_ms: 1.856773
+  type: 'test'
+  ...
+# Subtest: non-finite RAM estimate does not reject a valid header
+ok 8 - non-finite RAM estimate does not reject a valid header
+  ---
+  duration_ms: 1.116769
+  type: 'test'
+  ...
+# Subtest: three billion point header routes to LARGE without RAM rejection
+ok 9 - three billion point header routes to LARGE without RAM rejection
+  ---
+  duration_ms: 2.815751
+  type: 'test'
+  ...
+# Subtest: AUTO selects GLOBAL for small clouds deterministically
+ok 10 - AUTO selects GLOBAL for small clouds deterministically
+  ---
+  duration_ms: 0.891634
+  type: 'test'
+  ...
+# Subtest: registration uses streaming even above signed 32-bit limit
+ok 11 - registration uses streaming even above signed 32-bit limit
+  ---
+  duration_ms: 1.262728
+  type: 'test'
+  ...
+# Subtest: count above exact numeric range is rejected rather than rounded
+ok 12 - count above exact numeric range is rejected rather than rounded
+  ---
+  duration_ms: 1.849136
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 117.901066
+Not run: R/LAZ/GDAL tests, Windows EXE, real dataset. Mandatory CI tests included.
